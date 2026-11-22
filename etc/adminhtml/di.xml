@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Magento\Config\Model\Config\Structure\Data">
+        <plugin name="mage_stack_api_integration_dynamic_config"
+                type="MageStack\ApiIntegration\Plugin\DynamicConfig"/>
+    </type>
+</config>

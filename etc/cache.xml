@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Cache/etc/cache.xsd">
+    <type name="api_integration"
+          translate="label,description"
+          instance="MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration">
+        <label>API Integration Cache</label>
+        <description>Cache for API integration configuration</description>
+    </type>
+</config>

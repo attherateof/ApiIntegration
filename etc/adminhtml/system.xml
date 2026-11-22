@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <tab id="magestack_api" translate="label" sortOrder="900">
+            <label>MageStack</label>
+        </tab>
+        <!-- The section id is the root of generated config paths; groups and fields come from api_integration.xml. -->
+        <section id="api_integration" translate="label" type="text" sortOrder="10"
+                 showInDefault="1" showInWebsite="1" showInStore="0">
+            <label>API Integration</label>
+            <tab>magestack_api</tab>
+            <resource>MageStack_ApiIntegration::config</resource>
+        </section>
+    </system>
+</config>

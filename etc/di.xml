@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <virtualType name="MageStack\ApiIntegration\Model\ApiIntegrationConfig\Reader" type="Magento\Framework\Config\Reader\Filesystem">
+        <arguments>
+            <argument name="converter" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\Converter</argument>
+            <argument name="schemaLocator" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\SchemaLocator</argument>
+            <argument name="fileName" xsi:type="string">api_integration.xml</argument>
+            <argument name="idAttributes" xsi:type="array">
+                <item name="/apis/api" xsi:type="string">id</item>
+                <item name="/apis/api/websites/website" xsi:type="string">code</item>
+                <item name="/apis/api/websites/website/environments/environment" xsi:type="string">id</item>
+                <item name="/apis/api/websites/website/endpoints/endpoint" xsi:type="string">id</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <type name="MageStack\ApiIntegration\Model\ApiIntegrationConfig\ConfigProvider">
+        <arguments>
+            <argument name="reader" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\Reader</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="api_integration_config" xsi:type="object">MageStack\ApiIntegration\Console\Command\ShowConfig</item>
+            </argument>
+        </arguments>
+    </type>
+</config>
