@@ -26,4 +26,40 @@
             </argument>
         </arguments>
     </type>
+    <virtualType name="MageStack\ApiIntegration\Model\Api\Pool\RequestBuilderPool" type="MageStack\ApiIntegration\Model\Api\Pool">
+        <arguments>
+            <argument name="items" xsi:type="array"/>
+            <argument name="itemInterface" xsi:type="string">MageStack\ApiIntegration\Api\Api\Pool\RequestBuilderInterface</argument>
+            <argument name="itemType" xsi:type="string">Request builder</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="MageStack\ApiIntegration\Model\Api\Pool\RequestValidatorPool" type="MageStack\ApiIntegration\Model\Api\Pool">
+        <arguments>
+            <argument name="items" xsi:type="array"/>
+            <argument name="itemInterface" xsi:type="string">MageStack\ApiIntegration\Api\Api\Pool\RequestValidatorInterface</argument>
+            <argument name="itemType" xsi:type="string">Request validator</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="MageStack\ApiIntegration\Model\Api\Pool\ResponseValidatorPool" type="MageStack\ApiIntegration\Model\Api\Pool">
+        <arguments>
+            <argument name="items" xsi:type="array"/>
+            <argument name="itemInterface" xsi:type="string">MageStack\ApiIntegration\Api\Api\Pool\ResponseValidatorInterface</argument>
+            <argument name="itemType" xsi:type="string">Response validator</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="MageStack\ApiIntegration\Model\Api\Pool\ResponseHandlerPool" type="MageStack\ApiIntegration\Model\Api\Pool">
+        <arguments>
+            <argument name="items" xsi:type="array"/>
+            <argument name="itemInterface" xsi:type="string">MageStack\ApiIntegration\Api\Api\Pool\ResponseHandlerInterface</argument>
+            <argument name="itemType" xsi:type="string">Response handler</argument>
+        </arguments>
+    </virtualType>
+    <type name="MageStack\ApiIntegration\Model\ApiConfigService">
+        <arguments>
+            <argument name="requestBuilderPool" xsi:type="object">MageStack\ApiIntegration\Model\Api\Pool\RequestBuilderPool</argument>
+            <argument name="requestValidatorPool" xsi:type="object">MageStack\ApiIntegration\Model\Api\Pool\RequestValidatorPool</argument>
+            <argument name="responseValidatorPool" xsi:type="object">MageStack\ApiIntegration\Model\Api\Pool\ResponseValidatorPool</argument>
+            <argument name="responseHandlerPool" xsi:type="object">MageStack\ApiIntegration\Model\Api\Pool\ResponseHandlerPool</argument>
+        </arguments>
+    </type>
 </config>

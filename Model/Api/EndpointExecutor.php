@@ -1,0 +1,232 @@
+<?php
+
+/**
+ * MageStack
+ *
+ * @category MageStack
+ * @package  MageStack_ApiIntegration
+ * @author   Amit Biswas
+ * @license  MIT
+ */
+
+declare(strict_types=1);
+
+namespace MageStack\ApiIntegration\Model\Api;
+
+use MageStack\ApiIntegration\Model\Api\Http\Client as HttpClient;
+use MageStack\ApiIntegration\Model\Api\RetryExecutor;
+use MageStack\ApiIntegration\Model\Cache\ApiResponseCache;
+use Magento\Framework\Exception\LocalizedException;
+use MageStack\ApiIntegration\Model\ApiConfigService;
+
+/**
+ * Executes configured API endpoints.
+ */
+class EndpointExecutor
+{
+    public function __construct(
+        private readonly ApiConfigService $apiConfigService,
+        private readonly HttpClient $httpClient,
+        private readonly RetryExecutor $retryExecutor,
+        private readonly ApiResponseCache $responseCache
+    ) {}
+
+    /**
+     * Ensure the API and endpoint are enabled.
+     *
+     * @throws LocalizedException
+     */
+    public function assertEnabled(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): void {
+        if (!$this->apiConfigService->isEnabled($apiCode, $websiteCode)) {
+            throw new LocalizedException(
+                __('API "%1" is disabled for website "%2".', $apiCode, $websiteCode)
+            );
+        }
+
+        if (!$this->apiConfigService->isEndpointEnabled(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        )) {
+            throw new LocalizedException(
+                __(
+                    'Endpoint "%1" of API "%2" is disabled for website "%3".',
+                    $endpointCode,
+                    $apiCode,
+                    $websiteCode
+                )
+            );
+        }
+    }
+
+    /**
+     * Execute a prepared endpoint request.
+     *
+     * @param array<string, mixed> $context
+     *
+     * @return mixed
+     *
+     * @throws \Throwable
+     */
+    public function execute(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode,
+        array $context = [],
+        int $attempt = 0
+    ): mixed {
+
+        $method = strtoupper(
+            $this->apiConfigService->getEndpointMethod(
+                $apiCode,
+                $websiteCode,
+                $endpointCode
+            )
+        );
+
+        $request = $this->buildRequest(
+            $apiCode,
+            $websiteCode,
+            $endpointCode,
+            $context
+        );
+
+        // Do not load cached responses when processing a queued retry.
+        $cacheKey = $attempt === 0
+            ? $this->responseCache->resolveKey(
+                $apiCode,
+                $websiteCode,
+                $endpointCode,
+                $method,
+                $request
+            )
+            : null;
+
+        $response = $cacheKey !== null
+            ? $this->responseCache->load($cacheKey)
+            : null;
+
+        if ($response === null) {
+            $response = $this->dispatch(
+                $apiCode,
+                $websiteCode,
+                $endpointCode,
+                $method,
+                $request,
+                $context,
+                $attempt
+            );
+
+            $this->apiConfigService
+                ->getEndpointResponseValidator(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                )
+                ?->validate($response);
+
+            if ($cacheKey !== null) {
+                $this->responseCache->save(
+                    $cacheKey,
+                    $response,
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                );
+            }
+        }
+
+        $handler = $this->apiConfigService->getEndpointResponseHandler(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
+
+        return $handler !== null
+            ? $handler->handle($response)
+            : $response;
+    }
+
+    /**
+     * Build and validate an endpoint request.
+     *
+     * @param array<string, mixed> $context
+     * @return array<string, mixed>
+     */
+    private function buildRequest(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode,
+        array $context = []
+    ): array {
+        // rename to endpoint context validator
+        $this->apiConfigService
+            ->getEndpointRequestValidator($apiCode, $websiteCode, $endpointCode)
+            ?->validate($context);
+
+        $builder = $this->apiConfigService->getEndpointRequestBuilder(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
+
+        $request = $builder !== null
+            ? $builder->build($websiteCode, $context)
+            : $context;
+
+        return $request;
+    }
+
+    /**
+     * Dispatch an HTTP request and schedule asynchronous retry if required.
+     *
+     * @param array<string, mixed> $request
+     * @param array<string, mixed> $context
+     *
+     * @return array{status_code: int, headers: array<string, mixed>, body: string, data: mixed}
+     */
+    private function dispatch(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode,
+        string $method,
+        array $request,
+        array $context,
+        int $attempt
+    ): array {
+        $url = $this->apiConfigService->getEndpointUrl(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
+
+        $timeout = $this->apiConfigService->getEndpointTimeout(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
+
+        $response = $this->httpClient->send(
+            $method,
+            $url,
+            $request,
+            $timeout
+        );
+
+        // Schedules a queue retry only when the response status matches the retry policy.
+        $this->retryExecutor->execute(
+            $context,
+            $apiCode,
+            $websiteCode,
+            $endpointCode,
+            $response['status_code'],
+            $attempt
+        );
+
+        return $response;
+    }
+}

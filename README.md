@@ -108,3 +108,7 @@ The end goal is to build a reusable integration pipeline that can take care of c
 - Extension points that let module developers customize API-specific behavior without replacing the common infrastructure.
 
 These items are a roadmap, not a commitment that each feature is already available or scheduled for a particular release. Feature design and implementation are still in progress.
+
+
+FAQ
+- How to add a auth params to a request?

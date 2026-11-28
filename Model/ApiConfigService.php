@@ -15,6 +15,11 @@ namespace MageStack\ApiIntegration\Model;
 
 use MageStack\ApiIntegration\Model\Cache\ApiConfigurationCache;
 use MageStack\ApiIntegration\Model\Cache\EndpointConfigurationCache;
+use MageStack\ApiIntegration\Model\Api\Pool;
+use MageStack\ApiIntegration\Api\Api\Pool\RequestBuilderInterface;
+use MageStack\ApiIntegration\Api\Api\Pool\RequestValidatorInterface;
+use MageStack\ApiIntegration\Api\Api\Pool\ResponseHandlerInterface;
+use MageStack\ApiIntegration\Api\Api\Pool\ResponseValidatorInterface;
 
 /**
  * Provides a single entry point for API and endpoint configuration.
@@ -23,7 +28,11 @@ class ApiConfigService
 {
     public function __construct(
         private readonly ApiConfigurationCache $apiConfigurationCache,
-        private readonly EndpointConfigurationCache $endpointConfigurationCache
+        private readonly EndpointConfigurationCache $endpointConfigurationCache,
+        private readonly Pool $requestBuilderPool,
+        private readonly Pool $requestValidatorPool,
+        private readonly Pool $responseValidatorPool,
+        private readonly Pool $responseHandlerPool
     ) {}
 
     public function isEnabled(string $apiCode, string $websiteCode): bool
@@ -54,6 +63,11 @@ class ApiConfigService
     public function getAuthValues(string $apiCode, string $websiteCode): array
     {
         return $this->apiConfigurationCache->getAuthValues($apiCode, $websiteCode);
+    }
+
+    public function getAuthEndPointCode(string $apiCode, string $websiteCode): ?string
+    {
+        return '';
     }
 
     public function getEndpointConfigurationValue(
@@ -220,51 +234,76 @@ class ApiConfigService
         string $apiCode,
         string $websiteCode,
         string $endpointCode
-    ): ?string {
-        return $this->getEndpointConfigurationValue(
+    ): ?RequestBuilderInterface {
+        $requestBuilder = $this->getEndpointConfigurationValue(
             $apiCode,
             $websiteCode,
             $endpointCode,
             'request_builder'
         );
+
+        if (is_string($requestBuilder) && $requestBuilder !== '') {
+            return $this->requestBuilderPool->get((string)$requestBuilder);
+        }
+
+        return null;
     }
 
     public function getEndpointRequestValidator(
         string $apiCode,
         string $websiteCode,
         string $endpointCode
-    ): ?string {
-        return $this->getEndpointConfigurationValue(
+    ): ?RequestValidatorInterface {
+
+        $requestValidator = $this->getEndpointConfigurationValue(
             $apiCode,
             $websiteCode,
             $endpointCode,
             'request_validator'
         );
+
+        if (is_string($requestValidator) && $requestValidator !== '') {
+            return $this->requestValidatorPool->get((string)$requestValidator);
+        }
+
+        return null;
     }
 
     public function getEndpointResponseHandler(
         string $apiCode,
         string $websiteCode,
         string $endpointCode
-    ): ?string {
-        return $this->getEndpointConfigurationValue(
+    ): ?ResponseHandlerInterface {
+        $responseHandler = $this->getEndpointConfigurationValue(
             $apiCode,
             $websiteCode,
             $endpointCode,
             'response_handler'
         );
+
+        if (is_string($responseHandler) && $responseHandler !== '') {
+            return $this->responseHandlerPool->get((string)$responseHandler);
+        }
+
+        return null;
     }
 
     public function getEndpointResponseValidator(
         string $apiCode,
         string $websiteCode,
         string $endpointCode
-    ): ?string {
-        return $this->getEndpointConfigurationValue(
+    ): ?ResponseValidatorInterface {
+        $responseValidator = $this->getEndpointConfigurationValue(
             $apiCode,
             $websiteCode,
             $endpointCode,
             'response_validator'
         );
+
+        if (is_string($responseValidator) && $responseValidator !== '') {
+            return $this->responseValidatorPool->get((string)$responseValidator);
+        }
+
+        return null;
     }
 }
