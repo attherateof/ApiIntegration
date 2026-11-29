@@ -40,6 +40,11 @@ class AuthHeaderApplier
      */
     public function apply(string $apiCode, string $websiteCode): array
     {
+        $authType = $this->apiConfigService->getAuthType($apiCode, $websiteCode);
+        if ('no_auth' === $authType || null === $authType) {
+            return [];
+        }
+
         $context = $this->apiConfigService->getAuthValues($apiCode, $websiteCode);
 
         if ($endpointCode = $this->apiConfigService->getAuthEndPointCode($apiCode, $websiteCode)) {

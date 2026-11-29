@@ -31,7 +31,7 @@ class ApiService
      *
      * @param array<string, mixed> $context
      *
-     * @return mixed
+     * @return array
      *
      * @throws \Throwable
      */
@@ -41,7 +41,7 @@ class ApiService
         string $endpointCode,
         array $context = [],
         int $attempt = 0
-    ): mixed {
+    ): array {
         $this->endpointExecutor->assertEnabled(
             $apiCode,
             $websiteCode,
@@ -53,10 +53,8 @@ class ApiService
             $websiteCode
         );
 
-        // auth is merged to context, now request builder 
-        // has to set correct auth in the request header
-        $context['auth'] = array_merge(
-            $context['auth'] ?? [],
+        $context['headers'] = array_merge(
+            $context['headers'] ?? [],
             $auth
         );
 

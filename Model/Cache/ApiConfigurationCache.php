@@ -25,14 +25,13 @@ use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
  */
 class ApiConfigurationCache
 {
-    private const CACHE_TAG = ApiIntegration::CACHE_TAG;
+    private const CACHE_TAG = ApiIntegration::CACHE_TAG . '_CONFIG';
 
     public function __construct(
         private readonly ApiIntegration $cache,
         private readonly ApiConfigReader $apiConfigReader,
         private readonly EncryptorInterface $encryptor
-    ) {
-    }
+    ) {}
 
     public function isEnabled(string $apiCode, string $websiteCode): bool
     {
@@ -40,7 +39,7 @@ class ApiConfigurationCache
             $apiCode,
             $websiteCode,
             'enabled',
-            fn (): bool => $this->apiConfigReader->isEnabled($apiCode, $websiteCode)
+            fn(): bool => $this->apiConfigReader->isEnabled($apiCode, $websiteCode)
         );
     }
 
@@ -50,7 +49,7 @@ class ApiConfigurationCache
             $apiCode,
             $websiteCode,
             'environment',
-            fn (): string => $this->apiConfigReader->getEnvironment($apiCode, $websiteCode)
+            fn(): string => $this->apiConfigReader->getEnvironment($apiCode, $websiteCode)
         );
     }
 
@@ -62,7 +61,7 @@ class ApiConfigurationCache
             $apiCode,
             $websiteCode,
             'base_url_' . $environment,
-            fn (): ?string => $this->apiConfigReader->getBaseUrl($apiCode, $websiteCode)
+            fn(): ?string => $this->apiConfigReader->getBaseUrl($apiCode, $websiteCode)
         );
     }
 
@@ -72,7 +71,17 @@ class ApiConfigurationCache
             $apiCode,
             $websiteCode,
             'auth_type',
-            fn (): ?string => $this->apiConfigReader->getAuthType($apiCode, $websiteCode)
+            fn(): ?string => $this->apiConfigReader->getAuthType($apiCode, $websiteCode)
+        );
+    }
+
+    public function getAuthEndPointCode(string $apiCode, string $websiteCode): ?string
+    {
+        return $this->getCachedValue(
+            $apiCode,
+            $websiteCode,
+            'auth_end_point_id',
+            fn(): ?string => $this->apiConfigReader->getAuthEndPointCode($apiCode, $websiteCode)
         );
     }
 
@@ -88,7 +97,7 @@ class ApiConfigurationCache
             $apiCode,
             $websiteCode,
             'auth_values_' . $environment,
-            fn (): array => $this->encryptAuthValues(
+            fn(): array => $this->encryptAuthValues(
                 $this->apiConfigReader->getAuthValues($apiCode, $websiteCode)
             )
         );

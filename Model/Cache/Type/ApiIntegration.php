@@ -20,7 +20,7 @@ class ApiIntegration extends TagScope
     /**
      * Cache tag used for cleaning this cache type
      */
-    public const CACHE_TAG = 'API_INTEGRATION';
+    public const CACHE_TAG = 'MAGESTACK_API_INT';
 
     public function __construct(FrontendPool $cacheFrontendPool)
     {

@@ -147,7 +147,12 @@ class EndpointExecutor
         );
 
         return $handler !== null
-            ? $handler->handle($response)
+            ? $handler->handle(
+                $response,
+                $apiCode,
+                $websiteCode,
+                $endpointCode
+            )
             : $response;
     }
 
@@ -175,7 +180,7 @@ class EndpointExecutor
         );
 
         $request = $builder !== null
-            ? $builder->build($websiteCode, $context)
+            ? $builder->build($context, $apiCode, $websiteCode, $endpointCode)
             : $context;
 
         return $request;
@@ -210,11 +215,28 @@ class EndpointExecutor
             $endpointCode
         );
 
+        $headers = (array)($request['headers'] ?? []);
+        $query = (array)($request['query'] ?? []);
+        $body = (array)($request['body'] ?? []);
+
+        if (empty($headers) && empty($body) && empty($query)) {
+            throw new LocalizedException(
+                __(
+                    'At least one of the request Headers, Body, or Query Parameters must be provided for API "%1", website "%2", endpoint "%3".',
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                )
+            );
+        }
+
         $response = $this->httpClient->send(
             $method,
             $url,
-            $request,
-            $timeout
+            $timeout,
+            $headers,
+            $body,
+            $query
         );
 
         // Schedules a queue retry only when the response status matches the retry policy.

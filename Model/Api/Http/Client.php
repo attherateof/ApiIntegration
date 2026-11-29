@@ -14,7 +14,7 @@ namespace MageStack\ApiIntegration\Model\Api\Http;
 
 use Magento\Framework\HTTP\LaminasClientFactory;
 use Magento\Framework\Serialize\SerializerInterface;
-use MageStack\ApiIntegration\Model\Api\Http\CallIdGenerator;
+use MageStack\ApiIntegration\Model\Api\CallIdGenerator;
 use MageStack\ApiIntegration\Model\Api\Log;
 use Throwable;
 
@@ -33,21 +33,21 @@ class Client
     public function send(
         string $method,
         string $url,
-        array $request,
-        int $timeout
+        int $timeout,
+        array $headers = [],
+        array $body = [],
+        array $query = [],
     ): array {
         // Generate a unique ID for every API call.
         $apiCallId = $this->apiCallIdGenerator->generate();
-
-        $headers = (array)($request['headers'] ?? []);
-        $query = (array)($request['query'] ?? []);
-        $body = $request['body'] ?? null;
 
         $requestBody = null;
 
         if ($body !== null && $body !== '') {
             if (is_array($body)) {
-                $requestBody = $this->serializer->serialize($body);
+                if (!empty($body)) {
+                    $requestBody = $this->serializer->serialize($body);
+                }
 
                 $headers += [
                     'Content-Type' => 'application/json',
@@ -82,13 +82,15 @@ class Client
                 $client->setParameterGet($query);
             }
 
-            if ($requestBody !== null) {
+            if (!empty($requestBody)) {
                 $client->setRawBody($requestBody);
             }
 
             $client->setHeaders($headers);
 
             $response = $client->send();
+
+            $duration = $this->getDuration($startTime);
 
             $rawBody = (string)$response->getBody();
 
@@ -98,8 +100,6 @@ class Client
                 'body' => $rawBody,
                 'data' => $this->decode($rawBody),
             ];
-
-            $duration = $this->getDuration($startTime);
 
             // Log complete response.
             $this->apiCallLogger->logResponse($apiCallId, [

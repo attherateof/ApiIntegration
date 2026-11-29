@@ -34,7 +34,7 @@ class RetryExecutor
         string $apiCode,
         string $websiteCode,
         string $endpointCode,
-        string $responseStatusCode,
+        int $responseStatusCode,
         int $attempt
     ): void {
         if ($this->apiConfigService->isEndpointRetryEnabled($apiCode, $websiteCode, $endpointCode)) {

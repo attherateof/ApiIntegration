@@ -23,6 +23,11 @@ class Log
         'token',
         'cookie',
         'set-cookie',
+        'email',
+        'image',
+        'name',
+        'first_name',
+        'last_name'
     ];
 
     public function __construct(

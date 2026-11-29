@@ -107,6 +107,13 @@ class ApiConfigReader
         return $type !== null ? (string)$type : null;
     }
 
+    public function getAuthEndPointCode(string $apiCode, string $websiteCode): ?string
+    {
+        $endpointId = $this->getWebsiteConfig($apiCode, $websiteCode)['authentication']['endpoint_id'] ?? null;
+
+        return $endpointId !== null ? (string)$endpointId : null;
+    }
+
     /**
      * Decrypted authentication value shared by all environments.
      *
@@ -204,6 +211,15 @@ class ApiConfigReader
      */
     private function getValue(string $path, string $websiteCode): mixed
     {
-        return $this->scopeConfig->getValue($path, ScopeInterface::SCOPE_WEBSITE, $websiteCode);
+        $websiteCode = ('default' !== $websiteCode) ? $websiteCode : null;
+        $scope = $websiteCode
+            ? ScopeInterface::SCOPE_WEBSITE
+            : ScopeConfigInterface::SCOPE_TYPE_DEFAULT;
+
+        return $this->scopeConfig->getValue(
+            $path,
+            $scope,
+            $websiteCode
+        );
     }
 }

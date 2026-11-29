@@ -12,5 +12,10 @@ interface ResponseHandlerInterface
      * @param array<int|string, mixed> $response
      * @return array<int|string, mixed>
      */
-    public function handle(array $response): array;
+    public function handle(
+        array $response,
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): array;
 }

@@ -67,7 +67,7 @@ class ApiConfigService
 
     public function getAuthEndPointCode(string $apiCode, string $websiteCode): ?string
     {
-        return '';
+        return $this->apiConfigurationCache->getAuthEndPointCode($apiCode, $websiteCode);
     }
 
     public function getEndpointConfigurationValue(

@@ -27,7 +27,7 @@ use Magento\Framework\Serialize\SerializerInterface;
  */
 class ApiResponseCache
 {
-    private const CACHE_TAG = 'MAGESTACK_API_RESPONSE';
+    private const CACHE_TAG = ApiIntegration::CACHE_TAG . '_END_POINT_RESPONSE';
 
     public function __construct(
         private readonly ApiConfigService $apiConfigService,
@@ -50,10 +50,7 @@ class ApiResponseCache
     ): ?string {
 
         // allow if endpoint used for authentication so that it can cache token
-        if (
-            $method !== 'GET'
-            || !$this->apiConfigService->isEndpointCacheEnabled($apiCode, $websiteCode, $endpointCode)
-        ) {
+        if (!$this->apiConfigService->isEndpointCacheEnabled($apiCode, $websiteCode, $endpointCode)) {
             return null;
         }
 

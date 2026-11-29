@@ -53,7 +53,7 @@ class EndpointConfigurationCache
 
     private const DEFAULT_ENDPOINT_ENABLED = true;
 
-    private const CACHE_TAG = ApiIntegration::CACHE_TAG;
+    private const CACHE_TAG = ApiIntegration::CACHE_TAG . '_ENDPOINT_CONFIG';
 
     public function __construct(
         private readonly ApiIntegration $cache,
