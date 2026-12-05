@@ -16,6 +16,8 @@ namespace MageStack\ApiIntegration\Model;
 use MageStack\ApiIntegration\Api\ApiComponentResolverInterface;
 use MageStack\ApiIntegration\Api\ApiConfigurationCacheInterface;
 use MageStack\ApiIntegration\Api\ApiConfigurationInterface;
+use MageStack\ApiIntegration\Api\ApiResilienceConfigCacheInterface;
+use MageStack\ApiIntegration\Api\ApiResilienceConfigInterface;
 use MageStack\ApiIntegration\Api\EndpointConfigurationCacheInterface;
 use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\AuthControllerInterface;
@@ -27,13 +29,18 @@ use MageStack\ApiIntegration\Api\Api\Pool\ResponseValidatorInterface;
 /**
  * Provides a single entry point for API and endpoint configuration.
  */
-class ApiConfigService implements ApiConfigurationInterface, EndpointConfigurationInterface
+class ApiConfigService implements
+    ApiConfigurationInterface,
+    ApiResilienceConfigInterface,
+    EndpointConfigurationInterface
 {
     public function __construct(
         private readonly ApiConfigurationCacheInterface $apiConfigurationCache,
+        private readonly ApiResilienceConfigCacheInterface $apiResilienceConfigCache,
         private readonly EndpointConfigurationCacheInterface $endpointConfigurationCache,
         private readonly ApiComponentResolverInterface $apiComponentResolver
-    ) {}
+    ) {
+    }
 
     public function isEnabled(string $apiCode, string $websiteCode): bool
     {
@@ -85,6 +92,150 @@ class ApiConfigService implements ApiConfigurationInterface, EndpointConfigurati
     public function getAuthPrefix(string $apiCode, string $websiteCode): ?string
     {
         return $this->apiConfigurationCache->getAuthPrefix($apiCode, $websiteCode);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getIdempotencyEnabled(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): ?bool {
+        return $this->apiResilienceConfigCache->getIdempotencyEnabled(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getIdempotencyHeader(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): ?string {
+        return $this->apiResilienceConfigCache->getIdempotencyHeader(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getIdempotencyMethods(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): ?array {
+        return $this->apiResilienceConfigCache->getIdempotencyMethods(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getCircuitBreakerEnabled(string $apiCode, string $websiteCode): ?bool
+    {
+        return $this->apiResilienceConfigCache->getCircuitBreakerEnabled($apiCode, $websiteCode);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getCircuitBreakerFailureThreshold(string $apiCode, string $websiteCode): ?int
+    {
+        return $this->apiResilienceConfigCache->getCircuitBreakerFailureThreshold(
+            $apiCode,
+            $websiteCode
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getCircuitBreakerFailureWindowSeconds(
+        string $apiCode,
+        string $websiteCode
+    ): ?int {
+        return $this->apiResilienceConfigCache->getCircuitBreakerFailureWindowSeconds(
+            $apiCode,
+            $websiteCode
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getCircuitBreakerOpenSeconds(string $apiCode, string $websiteCode): ?int
+    {
+        return $this->apiResilienceConfigCache->getCircuitBreakerOpenSeconds($apiCode, $websiteCode);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getCircuitBreakerFailureStatusFrom(
+        string $apiCode,
+        string $websiteCode
+    ): ?int {
+        return $this->apiResilienceConfigCache->getCircuitBreakerFailureStatusFrom(
+            $apiCode,
+            $websiteCode
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getRateLimitEnabled(string $apiCode, string $websiteCode): ?bool
+    {
+        return $this->apiResilienceConfigCache->getRateLimitEnabled($apiCode, $websiteCode);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getRateLimitRequests(string $apiCode, string $websiteCode): ?int
+    {
+        return $this->apiResilienceConfigCache->getRateLimitRequests($apiCode, $websiteCode);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getRateLimitPeriodSeconds(string $apiCode, string $websiteCode): ?int
+    {
+        return $this->apiResilienceConfigCache->getRateLimitPeriodSeconds($apiCode, $websiteCode);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getRateLimitHonorRetryAfter(string $apiCode, string $websiteCode): ?bool
+    {
+        return $this->apiResilienceConfigCache->getRateLimitHonorRetryAfter(
+            $apiCode,
+            $websiteCode
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getRateLimitMaxBlockSeconds(string $apiCode, string $websiteCode): ?int
+    {
+        return $this->apiResilienceConfigCache->getRateLimitMaxBlockSeconds(
+            $apiCode,
+            $websiteCode
+        );
     }
 
     public function getEndpointConfigurationValue(

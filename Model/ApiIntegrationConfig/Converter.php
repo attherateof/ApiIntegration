@@ -47,6 +47,23 @@ class Converter implements ConverterInterface
     private const TAG_AUTH_LOCATION = 'location';
     private const TAG_AUTH_KEY = 'key';
     private const TAG_AUTH_PREFIX = 'prefix';
+    private const TAG_IDEMPOTENCY = 'idempotency';
+    private const TAG_HEADER = 'header';
+    private const TAG_METHODS = 'methods';
+
+    private const TAG_CIRCUIT_BREAKER = 'circuit_breaker';
+    private const TAG_FAILURE_THRESHOLD = 'failure_threshold';
+    private const TAG_FAILURE_WINDOW_SECONDS = 'failure_window_seconds';
+    private const TAG_OPEN_SECONDS = 'open_seconds';
+    private const TAG_FAILURE_STATUS_FROM = 'failure_status_from';
+
+
+    private const TAG_RATE_LIMIT = 'rate_limit';
+    private const TAG_REQUESTS = 'requests';
+    private const TAG_PERIOD_SECONDS = 'period_seconds';
+    private const TAG_HONOR_RETRY_AFTER = 'honor_retry_after';
+    private const TAG_MAX_BLOCK_SECONDS = 'max_block_seconds';
+
 
     public function convert($source): array
     {
@@ -104,6 +121,9 @@ class Converter implements ConverterInterface
             self::TAG_TIMEOUT => $timeout !== '' ? (int) $timeout : null,
             self::TAG_RETRY => $this->parseRetry($website),
             self::TAG_CACHE => $this->parseCache($website),
+            self::TAG_IDEMPOTENCY => $this->parseIdempotency($website),
+            self::TAG_CIRCUIT_BREAKER => $this->parseCircuitBreaker($website),
+            self::TAG_RATE_LIMIT => $this->parseRateLimit($website),
             self::TAG_ENDPOINTS => $this->parseEndpoints($website),
         ];
     }
@@ -219,6 +239,61 @@ class Converter implements ConverterInterface
         ];
     }
 
+    private function parseRateLimit(DOMElement $parent): array
+    {
+        $node = $this->getDirectChild($parent, self::TAG_RATE_LIMIT);
+        if (!$node) {
+            return [];
+        }
+
+        return array_filter([
+            self::TAG_ENABLED => $this->getOptionalBoolAttribute($node, self::TAG_ENABLED),
+            self::TAG_REQUESTS => $this->getOptionalIntAttribute($node, self::TAG_REQUESTS),
+            self::TAG_PERIOD_SECONDS => $this->getOptionalIntAttribute($node, self::TAG_PERIOD_SECONDS),
+            self::TAG_HONOR_RETRY_AFTER => $this->getOptionalBoolAttribute($node, self::TAG_HONOR_RETRY_AFTER),
+            self::TAG_MAX_BLOCK_SECONDS => $this->getOptionalIntAttribute($node, self::TAG_MAX_BLOCK_SECONDS),
+        ], static fn(mixed $value): bool => $value !== null);
+    }
+
+    private function parseCircuitBreaker(DOMElement $parent): array
+    {
+        $node = $this->getDirectChild($parent, self::TAG_CIRCUIT_BREAKER);
+        if (!$node) {
+            return [];
+        }
+
+        return array_filter([
+            self::TAG_ENABLED => $this->getOptionalBoolAttribute($node, self::TAG_ENABLED),
+            self::TAG_FAILURE_THRESHOLD => $this->getOptionalIntAttribute($node, self::TAG_FAILURE_THRESHOLD),
+            self::TAG_FAILURE_WINDOW_SECONDS => $this->getOptionalIntAttribute($node, self::TAG_FAILURE_WINDOW_SECONDS),
+            self::TAG_OPEN_SECONDS => $this->getOptionalIntAttribute($node, self::TAG_OPEN_SECONDS),
+            self::TAG_FAILURE_STATUS_FROM => $this->getOptionalIntAttribute($node, self::TAG_FAILURE_STATUS_FROM),
+        ], static fn(mixed $value): bool => $value !== null);
+    }
+
+    private function parseIdempotency(DOMElement $parent): array
+    {
+        $node = $this->getDirectChild($parent, self::TAG_IDEMPOTENCY);
+        if (!$node) {
+            return [];
+        }
+
+        $configuration = [
+            self::TAG_ENABLED => $this->getOptionalBoolAttribute($node, self::TAG_ENABLED),
+            self::TAG_HEADER => $this->getOptionalStringAttribute($node, self::TAG_HEADER),
+        ];
+
+        $methods = $this->getOptionalStringAttribute($node, self::TAG_METHODS);
+        if ($methods !== null) {
+            $methodList = preg_split('/\s+/', trim($methods)) ?: [];
+            $configuration[self::TAG_METHODS] = array_values(
+                array_filter($methodList, static fn(string $method): bool => $method !== '')
+            );
+        }
+
+        return array_filter($configuration, static fn(mixed $value): bool => $value !== null);
+    }
+
     private function parseEndpoints(DOMElement $parent): array
     {
         $container = $this->getDirectChild($parent, self::TAG_ENDPOINTS);
@@ -248,6 +323,7 @@ class Converter implements ConverterInterface
             self::TAG_TIMEOUT => $this->getOptionalIntAttribute($endpoint, self::TAG_TIMEOUT),
             self::TAG_CACHE => $this->parseCache($endpoint),
             self::TAG_RETRY => $this->parseRetry($endpoint),
+            self::TAG_IDEMPOTENCY => $this->parseIdempotency($endpoint),
             self::TAG_REQUEST_BUILDER => $this->getDirectChildText($endpoint, self::TAG_REQUEST_BUILDER) ?: null,
             self::TAG_REQUEST_VALIDATOR => $this->getDirectChildText($endpoint, self::TAG_REQUEST_VALIDATOR) ?: null,
             self::TAG_RESPONSE_HANDLER => $this->getDirectChildText($endpoint, self::TAG_RESPONSE_HANDLER) ?: null,

@@ -1,0 +1,308 @@
+<?php
+
+/**
+ * MageStack
+ *
+ * @category MageStack
+ * @package  MageStack_ApiIntegration
+ * @author   Amit Biswas
+ * @license  MIT
+ */
+
+declare(strict_types=1);
+
+namespace MageStack\ApiIntegration\Model\Api\Resilience;
+
+use MageStack\ApiIntegration\Model\Cache\Resilience\StateStorage;
+use Magento\Framework\Stdlib\DateTime\DateTime;
+use Magento\Framework\Exception\LocalizedException;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Stops calls to a failing API for a cool-down period, per API and website;
+ *
+ * Class CircuitBreaker
+ *
+ * States: closed (normal), open (calls rejected), half_open (probe calls allowed).
+ * The default storage is not atomic, so several probes may pass while half open.
+ *
+ * @namespace MageStack\ApiIntegration\Model\Api\Resilience
+ */
+class CircuitBreaker
+{
+    private const STATE_CLOSED = 'closed';
+    private const STATE_OPEN = 'open';
+    private const STATE_HALF_OPEN = 'half_open';
+
+    /**
+     * Create a circuit breaker with state storage, a clock, and a logger.
+     *
+     * @param StateStorage $storage
+     * @param DateTime $dateTime
+     * @param LoggerInterface $logger
+     */
+    public function __construct(
+        private readonly StateStorage $storage,
+        private readonly DateTime $dateTime,
+        private readonly LoggerInterface $logger
+    ) {
+    }
+
+    /**
+     * Reject the call while the circuit is open.
+     *
+     * @param string           $apiCode
+     * @param string           $websiteCode
+     * @param bool             $enabled
+     * @param int              $openSeconds
+     * @param int              $failureWindowSeconds
+     *
+     * @return void
+     *
+     * @throws LocalizedException
+     */
+    public function assertCallPermitted(
+        string $apiCode,
+        string $websiteCode,
+        bool $enabled,
+        int $openSeconds,
+        int $failureWindowSeconds
+    ): void {
+        if (!$enabled) {
+            return;
+        }
+
+        $key = $this->resolveKey($apiCode, $websiteCode);
+        $circuit = $this->storage->get($key);
+
+        if (($circuit['state'] ?? self::STATE_CLOSED) !== self::STATE_OPEN) {
+            return;
+        }
+
+        $retryAfter = (int)($circuit['opened_at'] ?? 0)
+            + $openSeconds
+            - $this->dateTime->gmtTimestamp();
+
+        if ($retryAfter > 0) {
+            throw new LocalizedException(
+                __(
+                    'Circuit is open for API "%1" on website "%2". Retry in %3 seconds.',
+                    $apiCode,
+                    $websiteCode,
+                    $retryAfter
+                )
+            );
+        }
+
+        // Cool-down elapsed: allow probe calls through.
+        $circuit['state'] = self::STATE_HALF_OPEN;
+        $this->storage->set($key, $circuit, $this->resolveTtl($openSeconds, $failureWindowSeconds));
+
+        $this->logger->info(
+            '[MageStack][ApiIntegration][CircuitBreaker] Circuit half-open, probing',
+            [
+                'api_code'     => $apiCode,
+                'website_code' => $websiteCode,
+            ]
+        );
+    }
+
+    /**
+     * Record a successful call; closes a half-open circuit.
+     *
+     * @param string           $apiCode
+     * @param string           $websiteCode
+     * @param bool             $enabled
+     *
+     * @return void
+     */
+    public function recordSuccess(
+        string $apiCode,
+        string $websiteCode,
+        bool $enabled
+    ): void {
+        if (!$enabled) {
+            return;
+        }
+
+        $key = $this->resolveKey($apiCode, $websiteCode);
+        $circuit = $this->storage->get($key);
+
+        if ($circuit === null) {
+            return;
+        }
+
+        $state = $circuit['state'] ?? self::STATE_CLOSED;
+
+        // A slow call that started before the circuit opened must not close it.
+        if ($state === self::STATE_OPEN) {
+            return;
+        }
+
+        $this->storage->delete($key);
+
+        if ($state === self::STATE_HALF_OPEN) {
+            $this->logger->info(
+                '[MageStack][ApiIntegration][CircuitBreaker] Circuit closed',
+                [
+                    'api_code'     => $apiCode,
+                    'website_code' => $websiteCode,
+                ]
+            );
+        }
+    }
+
+    /**
+     * Record a failed call; opens the circuit when the threshold is reached.
+     *
+     * @param string           $apiCode
+     * @param string           $websiteCode
+     * @param bool             $enabled
+     * @param int              $failureThreshold
+     * @param int              $failureWindowSeconds
+     * @param int              $openSeconds
+     * @param string           $reason Short description of the failure; must not contain secrets.
+     *
+     * @return void
+     */
+    public function recordFailure(
+        string $apiCode,
+        string $websiteCode,
+        bool $enabled,
+        int $failureThreshold,
+        int $failureWindowSeconds,
+        int $openSeconds,
+        string $reason
+    ): void {
+        if (!$enabled) {
+            return;
+        }
+
+        $key = $this->resolveKey($apiCode, $websiteCode);
+        $circuit = $this->storage->get($key) ?? [];
+        $state = $circuit['state'] ?? self::STATE_CLOSED;
+
+        if ($state === self::STATE_OPEN) {
+            return;
+        }
+
+        if ($state === self::STATE_HALF_OPEN) {
+            $this->open(
+                $key,
+                $apiCode,
+                $websiteCode,
+                $openSeconds,
+                $failureWindowSeconds,
+                1,
+                $reason
+            );
+
+            return;
+        }
+
+        $now = $this->dateTime->gmtTimestamp();
+        $failures = (int)($circuit['failures'] ?? 0);
+        $windowStartedAt = (int)($circuit['window_started_at'] ?? 0);
+
+        if ($failures === 0 || $now - $windowStartedAt > $failureWindowSeconds) {
+            $failures = 0;
+            $windowStartedAt = $now;
+        }
+
+        $failures++;
+
+        if ($failures >= $failureThreshold) {
+            $this->open(
+                $key,
+                $apiCode,
+                $websiteCode,
+                $openSeconds,
+                $failureWindowSeconds,
+                $failures,
+                $reason
+            );
+
+            return;
+        }
+
+        $this->storage->set(
+            $key,
+            [
+                'state'             => self::STATE_CLOSED,
+                'failures'          => $failures,
+                'window_started_at' => $windowStartedAt,
+            ],
+            $this->resolveTtl($openSeconds, $failureWindowSeconds)
+        );
+    }
+
+    /**
+     * Open the circuit.
+     *
+     * @param string           $key
+     * @param string           $apiCode
+     * @param string           $websiteCode
+     * @param int              $openSeconds
+     * @param int              $failureWindowSeconds
+     * @param int              $failures
+     * @param string           $reason
+     *
+     * @return void
+     */
+    private function open(
+        string $key,
+        string $apiCode,
+        string $websiteCode,
+        int $openSeconds,
+        int $failureWindowSeconds,
+        int $failures,
+        string $reason
+    ): void {
+        $this->storage->set(
+            $key,
+            [
+                'state'     => self::STATE_OPEN,
+                'opened_at' => $this->dateTime->gmtTimestamp(),
+                'failures'  => $failures,
+            ],
+            $this->resolveTtl($openSeconds, $failureWindowSeconds)
+        );
+
+        $this->logger->warning(
+            '[MageStack][ApiIntegration][CircuitBreaker] Circuit opened',
+            [
+                'api_code'      => $apiCode,
+                'website_code'  => $websiteCode,
+                'failure_count' => $failures,
+                'open_seconds'  => $openSeconds,
+                'error_message' => $reason,
+            ]
+        );
+    }
+
+    /**
+     * Build the storage key for an API and website.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     *
+     * @return string
+     */
+    private function resolveKey(string $apiCode, string $websiteCode): string
+    {
+        return sprintf('circuit:%s:%s', $apiCode, $websiteCode);
+    }
+
+    /**
+     * Keep state long enough to cover both the failure window and the open period.
+     *
+     * @param int $openSeconds
+     * @param int $failureWindowSeconds
+     *
+     * @return int
+     */
+    private function resolveTtl(int $openSeconds, int $failureWindowSeconds): int
+    {
+        return max($openSeconds, $failureWindowSeconds) * 2;
+    }
+}

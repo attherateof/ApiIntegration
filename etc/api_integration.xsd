@@ -55,6 +55,9 @@
             <xs:element name="timeout" type="xs:positiveInteger" minOccurs="0"/>
             <xs:element name="retry" type="retryType" minOccurs="0"/>
             <xs:element name="cache" type="cacheType" minOccurs="0"/>
+            <xs:element name="idempotency" type="idempotencyType" minOccurs="0"/>
+            <xs:element name="circuit_breaker" type="circuitBreakerType" minOccurs="0"/>
+            <xs:element name="rate_limit" type="rateLimitType" minOccurs="0"/>
             <xs:element name="endpoints" type="endpointsType" minOccurs="0"/>
         </xs:sequence>
         <xs:attribute name="code" type="xs:string" use="required"/>
@@ -155,6 +158,81 @@
         <xs:attribute name="enabled" type="xs:boolean" use="optional" default="false"/>
         <xs:attribute name="ttl" type="xs:positiveInteger" use="optional" default="3600"/>
     </xs:complexType>
+
+    <!--
+        Resilience settings.
+        Unset attributes inherit from the next applicable configuration scope; the executor supplies defaults
+        when no scoped value is configured.
+    -->
+    <xs:simpleType name="httpHeaderNameType">
+        <xs:restriction base="xs:string">
+            <xs:maxLength value="100"/>
+            <xs:pattern value="[A-Za-z0-9\-]+"/>
+        </xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="idempotencyMethodType">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="POST"/>
+            <xs:enumeration value="PUT"/>
+            <xs:enumeration value="PATCH"/>
+            <xs:enumeration value="DELETE"/>
+        </xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="idempotencyMethodListType">
+        <xs:restriction>
+            <xs:simpleType>
+                <xs:list itemType="idempotencyMethodType"/>
+            </xs:simpleType>
+            <xs:minLength value="1"/>
+        </xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="failureStatusFromType">
+        <xs:restriction base="xs:positiveInteger">
+            <xs:minInclusive value="400"/>
+            <xs:maxInclusive value="599"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="idempotencyType">
+        <xs:annotation>
+            <xs:documentation>
+                Sends an idempotency key header. Allowed on a website (default for its endpoints) and on an endpoint (override).
+                methods: space separated list, for example methods="POST PATCH".
+            </xs:documentation>
+        </xs:annotation>
+        <xs:attribute name="enabled" type="xs:boolean" use="optional"/>
+        <xs:attribute name="header" type="httpHeaderNameType" use="optional"/>
+        <xs:attribute name="methods" type="idempotencyMethodListType" use="optional"/>
+    </xs:complexType>
+    <xs:complexType name="circuitBreakerType">
+        <xs:annotation>
+            <xs:documentation>
+                Stops calls to a failing API for open_seconds after failure_threshold consecutive failures within
+                failure_window_seconds. Website level only: its state is shared by every endpoint of the API on that website.
+                failure_status_from: first HTTP status (400-599) counted as a failure.
+            </xs:documentation>
+        </xs:annotation>
+        <xs:attribute name="enabled" type="xs:boolean" use="required"/>
+        <xs:attribute name="failure_threshold" type="xs:positiveInteger" use="optional"/>
+        <xs:attribute name="failure_window_seconds" type="xs:positiveInteger" use="optional"/>
+        <xs:attribute name="open_seconds" type="xs:positiveInteger" use="optional"/>
+        <xs:attribute name="failure_status_from" type="failureStatusFromType" use="optional"/>
+    </xs:complexType>
+    <xs:complexType name="rateLimitType">
+        <xs:annotation>
+            <xs:documentation>
+                Allows at most "requests" calls per "period_seconds". Website level only: the counter is shared by every
+                endpoint of the API on that website. honor_retry_after pauses sending after an HTTP 429 that carries
+                Retry-After, for at most max_block_seconds.
+            </xs:documentation>
+        </xs:annotation>
+        <xs:attribute name="enabled" type="xs:boolean" use="required"/>
+        <xs:attribute name="requests" type="xs:positiveInteger" use="optional"/>
+        <xs:attribute name="period_seconds" type="xs:positiveInteger" use="optional"/>
+        <xs:attribute name="honor_retry_after" type="xs:boolean" use="optional"/>
+        <xs:attribute name="max_block_seconds" type="xs:positiveInteger" use="optional"/>
+    </xs:complexType>
+
     <xs:complexType name="endpointsType">
         <xs:sequence>
             <xs:element name="endpoint" type="endpointType" maxOccurs="unbounded"/>
@@ -164,6 +242,7 @@
         <xs:sequence>
             <xs:element name="cache" type="cacheType" minOccurs="0"/>
             <xs:element name="retry" type="retryType" minOccurs="0"/>
+            <xs:element name="idempotency" type="idempotencyType" minOccurs="0"/>
             <xs:element name="request_builder" type="xs:string" minOccurs="0"/>
             <xs:element name="request_validator" type="xs:string" minOccurs="0"/>
             <xs:element name="response_handler" type="xs:string" minOccurs="0"/>

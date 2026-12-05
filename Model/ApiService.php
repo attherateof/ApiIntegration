@@ -50,20 +50,13 @@ class ApiService
             $endpointCode
         );
 
-        if ($applyAuth) {
-            $context =  $this->authApplier->apply(
-                $apiCode,
-                $websiteCode,
-                $context
-            );
-        }
-
         return $this->endpointExecutor->execute(
             $apiCode,
             $websiteCode,
             $endpointCode,
             $context,
-            $attempt
+            $attempt,
+            $applyAuth
         );
     }
 }

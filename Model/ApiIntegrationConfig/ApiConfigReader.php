@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Model\ApiIntegrationConfig;
 
 use MageStack\ApiIntegration\Api\ApiConfigReaderInterface;
+use MageStack\ApiIntegration\Api\ApiResilienceConfigReaderInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Store\Model\ScopeInterface;
@@ -24,7 +25,7 @@ use MageStack\ApiIntegration\Model\AdminConfig\Dynamic\Source\Environments;
 /**
  * Reads API integration settings.
  */
-class ApiConfigReader implements ApiConfigReaderInterface
+class ApiConfigReader implements ApiConfigReaderInterface, ApiResilienceConfigReaderInterface
 {
     /**
      * Runtime configuration cache.
@@ -182,6 +183,268 @@ class ApiConfigReader implements ApiConfigReaderInterface
         return $values;
     }
 
+    /**
+     * Read the resolved idempotency enabled setting.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @param string $endpointCode
+     * @return bool|null
+     */
+    public function getIdempotencyEnabled(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): ?bool {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'idempotency',
+            'enabled',
+            $endpointCode
+        );
+
+        return $value === null ? null : (bool)$value;
+    }
+
+    /**
+     * Read the resolved idempotency header.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @param string $endpointCode
+     * @return string|null
+     */
+    public function getIdempotencyHeader(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): ?string {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'idempotency',
+            'header',
+            $endpointCode
+        );
+
+        return $value === null ? null : (string)$value;
+    }
+
+    /**
+     * Read the resolved idempotency method list.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @param string $endpointCode
+     * @return list<string>|null
+     */
+    public function getIdempotencyMethods(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): ?array {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'idempotency',
+            'methods',
+            $endpointCode
+        );
+
+        return is_array($value) ? array_values($value) : null;
+    }
+
+    /**
+     * Read the resolved circuit-breaker enabled setting.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @return bool|null
+     */
+    public function getCircuitBreakerEnabled(string $apiCode, string $websiteCode): ?bool
+    {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'circuit_breaker',
+            'enabled'
+        );
+
+        return $value === null ? null : (bool)$value;
+    }
+
+    /**
+     * Read the resolved circuit-breaker failure threshold.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @return int|null
+     */
+    public function getCircuitBreakerFailureThreshold(string $apiCode, string $websiteCode): ?int
+    {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'circuit_breaker',
+            'failure_threshold'
+        );
+
+        return $value === null ? null : (int)$value;
+    }
+
+    /**
+     * Read the resolved circuit-breaker failure window.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @return int|null
+     */
+    public function getCircuitBreakerFailureWindowSeconds(string $apiCode, string $websiteCode): ?int
+    {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'circuit_breaker',
+            'failure_window_seconds'
+        );
+
+        return $value === null ? null : (int)$value;
+    }
+
+    /**
+     * Read the resolved circuit-breaker open duration.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @return int|null
+     */
+    public function getCircuitBreakerOpenSeconds(string $apiCode, string $websiteCode): ?int
+    {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'circuit_breaker',
+            'open_seconds'
+        );
+
+        return $value === null ? null : (int)$value;
+    }
+
+    /**
+     * Read the resolved circuit-breaker failure status threshold.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @return int|null
+     */
+    public function getCircuitBreakerFailureStatusFrom(string $apiCode, string $websiteCode): ?int
+    {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'circuit_breaker',
+            'failure_status_from'
+        );
+
+        return $value === null ? null : (int)$value;
+    }
+
+    /**
+     * Read the resolved rate-limit enabled setting.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @return bool|null
+     */
+    public function getRateLimitEnabled(string $apiCode, string $websiteCode): ?bool
+    {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'rate_limit',
+            'enabled'
+        );
+
+        return $value === null ? null : (bool)$value;
+    }
+
+    /**
+     * Read the resolved rate-limit request count.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @return int|null
+     */
+    public function getRateLimitRequests(string $apiCode, string $websiteCode): ?int
+    {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'rate_limit',
+            'requests'
+        );
+
+        return $value === null ? null : (int)$value;
+    }
+
+    /**
+     * Read the resolved rate-limit period.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @return int|null
+     */
+    public function getRateLimitPeriodSeconds(string $apiCode, string $websiteCode): ?int
+    {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'rate_limit',
+            'period_seconds'
+        );
+
+        return $value === null ? null : (int)$value;
+    }
+
+    /**
+     * Read whether rate limiting should honor Retry-After.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @return bool|null
+     */
+    public function getRateLimitHonorRetryAfter(string $apiCode, string $websiteCode): ?bool
+    {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'rate_limit',
+            'honor_retry_after'
+        );
+
+        return $value === null ? null : (bool)$value;
+    }
+
+    /**
+     * Read the maximum Retry-After block duration.
+     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @return int|null
+     */
+    public function getRateLimitMaxBlockSeconds(string $apiCode, string $websiteCode): ?int
+    {
+        $value = $this->getResilienceValue(
+            $apiCode,
+            $websiteCode,
+            'rate_limit',
+            'max_block_seconds'
+        );
+
+        return $value === null ? null : (int)$value;
+    }
+
     private function getWebsiteConfig(
         string $apiCode,
         string $websiteCode
@@ -240,5 +503,61 @@ class ApiConfigReader implements ApiConfigReaderInterface
             $scope,
             $websiteCode
         );
+    }
+
+    /**
+     * Resolve an optional resilience setting, preserving false and zero values.
+     *
+     * Idempotency can be specified per endpoint or website. Circuit-breaker and
+     * rate-limit settings are website-scoped by the configuration schema.
+     *
+     * @param string      $apiCode
+     * @param string      $websiteCode
+     * @param string      $section
+     * @param string      $key
+     * @param string|null $endpointCode
+     *
+     * @return mixed
+     */
+    private function getResilienceValue(
+        string $apiCode,
+        string $websiteCode,
+        string $section,
+        string $key,
+        ?string $endpointCode = null
+    ): mixed {
+        $websites = $this->configProvider->resolve()['apis'][$apiCode]['websites'] ?? [];
+        if (!is_array($websites)) {
+            return null;
+        }
+
+        $defaultWebsite = $websites[Environments::DEFAULT_WEBSITE_CODE] ?? [];
+        $website = $websiteCode === Environments::DEFAULT_WEBSITE_CODE
+            ? []
+            : ($websites[$websiteCode] ?? []);
+        if (!is_array($defaultWebsite) || !is_array($website)) {
+            return null;
+        }
+
+        $sources = [];
+        if ($endpointCode !== null) {
+            $sources[] = $website['endpoints'][$endpointCode][$section] ?? [];
+        }
+        $sources[] = $website[$section] ?? [];
+        if ($endpointCode !== null) {
+            $sources[] = $defaultWebsite['endpoints'][$endpointCode][$section] ?? [];
+        }
+        $sources[] = $defaultWebsite[$section] ?? [];
+
+        foreach ($sources as $configuration) {
+            if (is_array($configuration)
+                && array_key_exists($key, $configuration)
+                && $configuration[$key] !== null
+            ) {
+                return $configuration[$key];
+            }
+        }
+
+        return null;
     }
 }

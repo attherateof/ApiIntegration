@@ -1,6 +1,6 @@
 # MageStack API Integration for Magento
 
-> **Development status: in progress.** The module includes synchronous HTTP execution, configuration-driven request processing, response caching, and admin configuration generation. Retry orchestration and automated test coverage are incomplete; review the limitations below before using it in production.
+> **Development status: in progress.** The module provides synchronous HTTP execution, dynamic admin configuration, response caching, and basic idempotency, circuit-breaker, and rate-limit controls. Automatic retry scheduling is not implemented, and the unit tests are focused rather than end-to-end. Review the limitations below before using it in production.
 
 MageStack API Integration provides shared infrastructure for defining and calling external HTTP APIs from Magento and Mage-OS. API and endpoint definitions are loaded from `etc/api_integration.xml` files and validated against this module's `etc/api_integration.xsd`.
 
@@ -11,6 +11,7 @@ MageStack API Integration provides shared infrastructure for defining and callin
 - Default/website configuration scope and encrypted authentication fields.
 - Cached API and endpoint configuration, invalidated when the API Integration admin section is saved.
 - Synchronous HTTP requests with query, header, and body support; JSON serialization for array bodies.
+- Optional idempotency keys, circuit breaking, and fixed-window rate limiting.
 - Optional authentication controllers and endpoint request builders, request validators, response validators, and response handlers.
 - Configurable response caching, request/response logging with best-effort sensitive-value redaction, and a CLI configuration diagnostic.
 
@@ -51,6 +52,19 @@ Add definitions to an `etc/api_integration.xml` file in a Magento module. Magent
                     </configuration>
                 </authentication>
                 <timeout>30</timeout>
+                <idempotency enabled="true" header="Idempotency-Key" methods="POST PATCH"/>
+                <circuit_breaker
+                    enabled="true"
+                    failure_threshold="5"
+                    failure_window_seconds="60"
+                    open_seconds="30"
+                    failure_status_from="500"/>
+                <rate_limit
+                    enabled="true"
+                    requests="60"
+                    period_seconds="60"
+                    honor_retry_after="true"
+                    max_block_seconds="3600"/>
                 <endpoints>
                     <endpoint
                         id="list_contacts"
@@ -69,15 +83,15 @@ Add definitions to an `etc/api_integration.xml` file in a Magento module. Magent
 
 The `bearer_token` value in this example is a component code, not a built-in controller. It must be registered in the authentication controller pool as shown under [Register extension components](#register-extension-components). Use `no_auth` as the authentication type when no authentication is required.
 
-The schema also accepts website-level and endpoint-level `cache` and `retry` settings. Endpoint-level settings take precedence over website-level settings. Methods allowed by the schema are `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, and `OPTIONS`.
+The schema accepts website-level and endpoint-level `cache`, `retry`, and `idempotency` settings. Endpoint-level settings take precedence over website-level settings. Circuit-breaker and rate-limit settings are website-level only. Methods allowed by the schema are `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, and `OPTIONS`.
 
 ## Admin configuration and scope
 
 The module generates an API group with an enabled selector, an environment selector, and fields declared under authentication configuration. Fields marked `encrypted="true"` use Magento's encrypted configuration backend. Generated values are available at default and website scope; store scope is not enabled.
 
-Magento's default/website config inheritance applies to saved values. If no environment is selected, the first environment defined for the resolved website configuration is used. Website-specific environment entries replace matching default entries in the admin selector.
+Magento's default/website config inheritance applies to saved values. If no environment is selected, the first environment defined for the resolved website configuration is used. Website-specific environment entries replace matching default entries in the admin selector. The selected environment determines the base URL; authentication values are shared across environments.
 
-Website endpoint settings override matching default-website endpoint settings. Timeout resolution is endpoint, website, default endpoint, default website, then 30 seconds. Cache and retry values resolve in the same endpoint/website/default order before their implementation defaults.
+Website endpoint settings override matching default-website endpoint settings. Timeout resolution is endpoint, website, default endpoint, default website, then 30 seconds. Cache and retry values resolve in the same endpoint/website/default order before their implementation defaults. Idempotency resolves from website endpoint, website, default endpoint, then default website; circuit-breaker and rate-limit settings resolve from website, then default website.
 
 ## Execute an endpoint
 
@@ -109,7 +123,7 @@ class ContactClient
 
 The request context (and any request builder output) uses `header`, `body`, and `query` keys. At least one of these must contain a non-empty value or execution fails. Array request bodies are JSON-serialized and receive a JSON content type unless one is already supplied.
 
-The result includes `api_call_id`, `status_code`, `headers`, `body`, and `data`. `data` contains the deserialized response body when it is valid JSON; otherwise it is `null`. HTTP status codes are returned to the caller and are not automatically treated as exceptions. A configured response validator can apply integration-specific validation.
+Without a response handler, the result includes `api_call_id`, `status_code`, `headers`, `body`, and `data`. `data` contains the deserialized response body when it is valid JSON; otherwise it is `null`. HTTP status codes are returned to the caller and are not automatically treated as exceptions. Transport failures are thrown. A configured response validator can apply integration-specific validation. TLS peer and host verification are enabled, and redirects are not followed.
 
 `ApiService` checks that the API and endpoint are enabled, applies authentication by default, then delegates to endpoint execution. Set its final `applyAuth` argument to `false` only when the caller intentionally supplies authentication itself.
 
@@ -139,13 +153,23 @@ For example, register an authentication controller in the integrating module's `
 
 The module's component pools are empty by default. A request builder must return the `header`, `body`, and/or `query` structure consumed by the HTTP executor. Validators and handlers run at their respective request/response stages; response handlers receive the raw response structure.
 
-`ApiConfigService` is the configuration facade and implements the separate `ApiConfigurationInterface` and `EndpointConfigurationInterface` contracts. `ApiService` is the endpoint execution entry point.
+`ApiConfigService` is the configuration facade and implements the separate `ApiConfigurationInterface`, `ApiResilienceConfigInterface`, and `EndpointConfigurationInterface` contracts. It exposes cached idempotency, circuit-breaker, and rate-limit settings through the resilience contract. `ApiService` is the endpoint execution entry point.
+
+## Resilience controls
+
+Idempotency is disabled by default. When enabled for an allowed HTTP method, the executor adds the configured header with a generated key. The defaults are `Idempotency-Key` and the `POST`/`PATCH` methods. To reuse a key across separate calls, pass a validated string in the request context as `_idempotency_key`; automatic retry scheduling is not available to carry it between attempts.
+
+The circuit breaker is disabled by default. It is shared by all endpoints for an API and website, and counts transport failures plus HTTP responses at or above `failure_status_from` (default `500`). Defaults are a threshold of 5 failures in 60 seconds and a 30-second open period.
+
+The rate limiter is also disabled by default and is shared by all endpoints for an API and website. Its defaults are 60 requests per 60 seconds. When enabled, it rejects excess calls rather than sleeping. If configured to honor `Retry-After`, it applies numeric `Retry-After` values from HTTP 429 responses up to `max_block_seconds` (default 3600).
+
+Unspecified values fall back to the defaults above. Idempotency settings may be defined at website or endpoint level; circuit-breaker and rate-limit settings may be defined at website level only.
 
 ## Caching, logging, and diagnostics
 
-- Resolved API and endpoint settings use the `api_integration` Magento cache type. Saving the API Integration admin section cleans that cache type.
-- Endpoint response caching is enabled with `<cache enabled="true" ttl="..."/>`. Cache keys vary by API, website, endpoint, headers, body, and query values.
-- **The response cache currently does not enforce the GET-only policy described in its implementation comment.** It can cache any method when enabled. Enable it only for safe, repeatable operations.
+- Resolved API and endpoint settings, endpoint responses, and resilience state use the `api_integration` Magento cache type. Saving the API Integration admin section cleans that cache type.
+- Endpoint response caching is enabled with `<cache enabled="true" ttl="..."/>` and stores successful 2xx responses. Cache keys vary by API, website, endpoint, and the prepared request headers, body, and query values.
+- **The response cache does not enforce the GET-only policy described in its implementation comment.** It can cache any method when enabled, and its key does not include the HTTP method or authentication added later in the request pipeline. Enable it only for safe operations whose result does not vary by those values.
 - HTTP calls are logged with a generated call ID. The logger attempts to redact common sensitive keys and key/value patterns; this is best-effort and should not be treated as a guarantee that arbitrary payloads are secret-free.
 
 Inspect resolved configuration with:
@@ -158,12 +182,14 @@ Authentication values are redacted in CLI output. This command displays configur
 
 ## Current limitations
 
-- **Retries are not implemented.** Retry configuration is parsed and resolved, but `RetryExecutor` does not schedule or perform another request.
-- The schema accepts additional authentication field attributes such as `required`, `class`, `value`, and `options`; dynamic admin field generation currently uses only `label`, `type`, and `encrypted`.
-- The module has no automated test suite.
-- Asynchronous execution, rate limiting, circuit breaking, idempotency, and pagination are not implemented.
+- **Retries are not implemented.** Retry configuration is parsed, resolved, and shown by the diagnostic command, but `RetryExecutor` does not schedule, persist, or perform another request. Backoff and attempt settings currently have no execution effect.
+- The default resilience state storage uses the Magento cache and non-atomic counter updates. Concurrent requests may under-count rate-limit usage, and more than one circuit-breaker probe may pass while half-open. Replace `ResilienceStateStorageInterface` through DI if strict atomic or distributed guarantees are required.
+- Fixed-window rate limiting can admit up to roughly twice the configured limit around a window boundary. It rejects instead of delaying callers, and only numeric `Retry-After` values are interpreted.
+- The schema accepts authentication field attributes such as `required`, `class`, `value`, and `options`; dynamic admin field generation currently uses only `label`, `type`, and `encrypted`.
+- The module includes focused unit tests for configuration conversion/reading/caching, service delegation, endpoint execution, the circuit breaker, and the rate limiter, but no end-to-end integration suite.
+- Queue-based/asynchronous execution and pagination are not implemented. The extension component pools are empty until an integrating module registers implementations.
 
-Treat the module as an integration framework in development, not as a complete production API client. Validate endpoint configuration, authentication, logging behavior, caching safety, and failure handling for each integration.
+Treat the module as an integration framework in development, not as a complete production API client. Validate endpoint configuration, authentication, logging behavior, caching safety, concurrency behavior, and failure handling for each integration.
 
 ## CLI command
 
@@ -171,7 +197,7 @@ Treat the module as an integration framework in development, not as a complete p
 
 ## Architecture
 
-The module uses Magento dependency injection, XML configuration and XSD validation, scoped configuration, encrypted config fields, cache types, the HTTP client, admin configuration plugins, observers, and Symfony Console. Public service contracts are in `Api/`; implementations and orchestration are in `Model/`.
+The module uses Magento dependency injection, merged XML configuration with XSD validation, scoped configuration, encrypted config fields, a dedicated cache type, the HTTP client, admin configuration plugins, observers, and Symfony Console. Public contracts are in `Api/`; implementations are in `Model/`. `ApiConfigService` composes the configuration caches and component resolver, while `EndpointExecutor` coordinates request processing, transport, response caching, and resilience controls.
 
 ## Contributing
 
