@@ -14,9 +14,9 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Cache;
 
-use MageStack\ApiIntegration\Model\ApiConfigService;
-use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
 use Magento\Framework\Serialize\SerializerInterface;
+use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
+use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
 
 /**
  * Stores and retrieves cached API responses for cacheable endpoints;
@@ -30,7 +30,7 @@ class ApiResponseCache
     private const CACHE_TAG = ApiIntegration::CACHE_TAG . '_END_POINT_RESPONSE';
 
     public function __construct(
-        private readonly ApiConfigService $apiConfigService,
+        private readonly EndpointConfigurationInterface $endpointConfiguration,
         private readonly ApiIntegration $cache,
         private readonly SerializerInterface $serializer
     ) {}
@@ -49,12 +49,11 @@ class ApiResponseCache
         array $request
     ): ?string {
 
-        // allow if endpoint used for authentication so that it can cache token
-        if (!$this->apiConfigService->isEndpointCacheEnabled($apiCode, $websiteCode, $endpointCode)) {
+        if (!$this->endpointConfiguration->isEndpointCacheEnabled($apiCode, $websiteCode, $endpointCode)) {
             return null;
         }
 
-        $prefix = $this->apiConfigService->getEndpointCacheKeyPrefix($apiCode, $websiteCode, $endpointCode);
+        $prefix = $this->endpointConfiguration->getEndpointCacheKeyPrefix($apiCode, $websiteCode, $endpointCode);
 
         return $prefix . hash('sha256', $this->serializer->serialize([
             $apiCode,
@@ -62,7 +61,7 @@ class ApiResponseCache
             $endpointCode,
             $request['header'] ?? [],
             $request['body'] ?? [],
-            $request['url_params'] ?? []
+            $request['query'] ?? []
         ]));
     }
 
@@ -96,7 +95,7 @@ class ApiResponseCache
         string $websiteCode,
         string $endpointCode
     ): void {
-        $ttl = $this->apiConfigService->getEndpointCacheTtl($apiCode, $websiteCode, $endpointCode);
+        $ttl = $this->endpointConfiguration->getEndpointCacheTtl($apiCode, $websiteCode, $endpointCode);
 
         $this->cache->save($this->serializer->serialize($response), $cacheKey, [self::CACHE_TAG], $ttl);
     }

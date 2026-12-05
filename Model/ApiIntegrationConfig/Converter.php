@@ -27,7 +27,6 @@ class Converter implements ConverterInterface
     private const TAG_ENCRYPTED = 'encrypted';
     private const TAG_CLASS = 'class';
     private const TAG_VALUE = 'value';
-    private const TAG_ENDPOINT_ID = 'endpoint_id';
     private const TAG_TIMEOUT = 'timeout';
     private const TAG_RETRY = 'retry';
     private const TAG_MAX_ATTEMPTS = 'max_attempts';
@@ -36,16 +35,18 @@ class Converter implements ConverterInterface
     private const TAG_HTTP_CODES = 'http_codes';
     private const TAG_CACHE = 'cache';
     private const TAG_TTL = 'ttl';
-    private const TAG_KEY_PREFIX = 'key_prefix';
     private const TAG_ENDPOINTS = 'endpoints';
     private const TAG_ENDPOINT = 'endpoint';
     private const TAG_METHOD = 'method';
     private const TAG_PATH = 'path';
-    private const TAG_GUEST = 'guest';
     private const TAG_REQUEST_BUILDER = 'request_builder';
     private const TAG_REQUEST_VALIDATOR = 'request_validator';
     private const TAG_RESPONSE_HANDLER = 'response_handler';
     private const TAG_RESPONSE_VALIDATOR = 'response_validator';
+    private const TAG_AUTH_CONTROLLER = 'controller';
+    private const TAG_AUTH_LOCATION = 'location';
+    private const TAG_AUTH_KEY = 'key';
+    private const TAG_AUTH_PREFIX = 'prefix';
 
     public function convert($source): array
     {
@@ -132,34 +133,55 @@ class Converter implements ConverterInterface
     private function parseAuthentication(DOMElement $parent): array
     {
         $node = $this->getDirectChild($parent, self::TAG_AUTHENTICATION);
+
         if (!$node) {
             return [];
         }
 
-        $configuration = [];
-        $configurationNode = $this->getDirectChild($node, self::TAG_CONFIGURATION);
-        if ($configurationNode) {
-            foreach ($configurationNode->childNodes as $child) {
-                if (!$child instanceof DOMElement || $child->tagName !== self::TAG_FIELD) {
-                    continue;
-                }
-
-                $name = $child->getAttribute('name');
-                $configuration[$name] = [
-                    self::TAG_LABEL => $this->getOptionalStringAttribute($child, self::TAG_LABEL),
-                    self::TAG_TYPE => $this->getOptionalStringAttribute($child, self::TAG_TYPE),
-                    self::TAG_ENCRYPTED => $this->getOptionalBoolAttribute($child, self::TAG_ENCRYPTED),
-                    self::TAG_CLASS => $this->getOptionalStringAttribute($child, self::TAG_CLASS),
-                    self::TAG_VALUE => $this->getOptionalStringAttribute($child, self::TAG_VALUE),
-                ];
-            }
-        }
-
         return [
             self::TAG_TYPE => $this->getDirectChildText($node, self::TAG_TYPE) ?: null,
-            self::TAG_ENDPOINT_ID => $this->getDirectChildText($node, self::TAG_ENDPOINT_ID) ?: null,
-            self::TAG_CONFIGURATION => $configuration,
+            self::TAG_AUTH_CONTROLLER => $this->getDirectChildText($node, self::TAG_AUTH_CONTROLLER) ?: null,
+            self::TAG_AUTH_LOCATION => $this->getDirectChildText($node, self::TAG_AUTH_LOCATION) ?: null,
+            self::TAG_AUTH_KEY => $this->getDirectChildText($node, self::TAG_AUTH_KEY) ?: null,
+            self::TAG_AUTH_PREFIX => $this->getDirectChildText($node, self::TAG_AUTH_PREFIX) ?: null,
+            self::TAG_CONFIGURATION => $this->parseAuthenticationConfiguration($node),
         ];
+    }
+
+    private function parseAuthenticationConfiguration(DOMElement $authentication): array
+    {
+        $configurationNode = $this->getDirectChild(
+            $authentication,
+            self::TAG_CONFIGURATION
+        );
+
+        if (!$configurationNode) {
+            return [];
+        }
+
+        $configuration = [];
+
+        foreach ($configurationNode->childNodes as $child) {
+            if (!$child instanceof DOMElement || $child->tagName !== self::TAG_FIELD) {
+                continue;
+            }
+
+            $name = $child->getAttribute('name');
+
+            if ($name === '') {
+                continue;
+            }
+
+            $configuration[$name] = [
+                self::TAG_LABEL => $this->getOptionalStringAttribute($child, self::TAG_LABEL),
+                self::TAG_TYPE => $this->getOptionalStringAttribute($child, self::TAG_TYPE),
+                self::TAG_ENCRYPTED => $this->getOptionalBoolAttribute($child, self::TAG_ENCRYPTED),
+                self::TAG_CLASS => $this->getOptionalStringAttribute($child, self::TAG_CLASS),
+                self::TAG_VALUE => $this->getOptionalStringAttribute($child, self::TAG_VALUE),
+            ];
+        }
+
+        return $configuration;
     }
 
     private function parseRetry(DOMElement $parent): array
@@ -193,8 +215,7 @@ class Converter implements ConverterInterface
 
         return [
             self::TAG_ENABLED => $this->getOptionalBoolAttribute($node, self::TAG_ENABLED),
-            self::TAG_TTL => $this->getOptionalIntAttribute($node, self::TAG_TTL),
-            self::TAG_KEY_PREFIX => $this->getOptionalStringAttribute($node, self::TAG_KEY_PREFIX),
+            self::TAG_TTL => $this->getOptionalIntAttribute($node, self::TAG_TTL)
         ];
     }
 
@@ -223,7 +244,6 @@ class Converter implements ConverterInterface
         return [
             self::TAG_METHOD => $this->getOptionalStringAttribute($endpoint, self::TAG_METHOD),
             self::TAG_PATH => $this->getOptionalStringAttribute($endpoint, self::TAG_PATH),
-            self::TAG_GUEST => $this->getOptionalBoolAttribute($endpoint, self::TAG_GUEST) ?? false,
             self::TAG_ENABLED => $this->getOptionalBoolAttribute($endpoint, self::TAG_ENABLED),
             self::TAG_TIMEOUT => $this->getOptionalIntAttribute($endpoint, self::TAG_TIMEOUT),
             self::TAG_CACHE => $this->parseCache($endpoint),

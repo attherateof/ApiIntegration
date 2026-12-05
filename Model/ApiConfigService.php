@@ -13,9 +13,12 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model;
 
-use MageStack\ApiIntegration\Model\Cache\ApiConfigurationCache;
-use MageStack\ApiIntegration\Model\Cache\EndpointConfigurationCache;
-use MageStack\ApiIntegration\Model\Api\Pool;
+use MageStack\ApiIntegration\Api\ApiComponentResolverInterface;
+use MageStack\ApiIntegration\Api\ApiConfigurationCacheInterface;
+use MageStack\ApiIntegration\Api\ApiConfigurationInterface;
+use MageStack\ApiIntegration\Api\EndpointConfigurationCacheInterface;
+use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
+use MageStack\ApiIntegration\Api\Api\Pool\AuthControllerInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\RequestBuilderInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\RequestValidatorInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\ResponseHandlerInterface;
@@ -24,15 +27,12 @@ use MageStack\ApiIntegration\Api\Api\Pool\ResponseValidatorInterface;
 /**
  * Provides a single entry point for API and endpoint configuration.
  */
-class ApiConfigService
+class ApiConfigService implements ApiConfigurationInterface, EndpointConfigurationInterface
 {
     public function __construct(
-        private readonly ApiConfigurationCache $apiConfigurationCache,
-        private readonly EndpointConfigurationCache $endpointConfigurationCache,
-        private readonly Pool $requestBuilderPool,
-        private readonly Pool $requestValidatorPool,
-        private readonly Pool $responseValidatorPool,
-        private readonly Pool $responseHandlerPool
+        private readonly ApiConfigurationCacheInterface $apiConfigurationCache,
+        private readonly EndpointConfigurationCacheInterface $endpointConfigurationCache,
+        private readonly ApiComponentResolverInterface $apiComponentResolver
     ) {}
 
     public function isEnabled(string $apiCode, string $websiteCode): bool
@@ -65,9 +65,26 @@ class ApiConfigService
         return $this->apiConfigurationCache->getAuthValues($apiCode, $websiteCode);
     }
 
-    public function getAuthEndPointCode(string $apiCode, string $websiteCode): ?string
+    public function getAuthController(string $apiCode, string $websiteCode): ?AuthControllerInterface
     {
-        return $this->apiConfigurationCache->getAuthEndPointCode($apiCode, $websiteCode);
+        return $this->apiComponentResolver->getAuthController(
+            $this->apiConfigurationCache->getAuthController($apiCode, $websiteCode)
+        );
+    }
+
+    public function getAuthLocation(string $apiCode, string $websiteCode): ?string
+    {
+        return $this->apiConfigurationCache->getAuthLocation($apiCode, $websiteCode);
+    }
+
+    public function getAuthKey(string $apiCode, string $websiteCode): ?string
+    {
+        return $this->apiConfigurationCache->getAuthKey($apiCode, $websiteCode);
+    }
+
+    public function getAuthPrefix(string $apiCode, string $websiteCode): ?string
+    {
+        return $this->apiConfigurationCache->getAuthPrefix($apiCode, $websiteCode);
     }
 
     public function getEndpointConfigurationValue(
@@ -235,18 +252,14 @@ class ApiConfigService
         string $websiteCode,
         string $endpointCode
     ): ?RequestBuilderInterface {
-        $requestBuilder = $this->getEndpointConfigurationValue(
+        $componentCode = $this->getEndpointConfigurationValue(
             $apiCode,
             $websiteCode,
             $endpointCode,
             'request_builder'
         );
 
-        if (is_string($requestBuilder) && $requestBuilder !== '') {
-            return $this->requestBuilderPool->get((string)$requestBuilder);
-        }
-
-        return null;
+        return $this->apiComponentResolver->getRequestBuilder($componentCode);
     }
 
     public function getEndpointRequestValidator(
@@ -254,19 +267,14 @@ class ApiConfigService
         string $websiteCode,
         string $endpointCode
     ): ?RequestValidatorInterface {
-
-        $requestValidator = $this->getEndpointConfigurationValue(
+        $componentCode = $this->getEndpointConfigurationValue(
             $apiCode,
             $websiteCode,
             $endpointCode,
             'request_validator'
         );
 
-        if (is_string($requestValidator) && $requestValidator !== '') {
-            return $this->requestValidatorPool->get((string)$requestValidator);
-        }
-
-        return null;
+        return $this->apiComponentResolver->getRequestValidator($componentCode);
     }
 
     public function getEndpointResponseHandler(
@@ -274,18 +282,14 @@ class ApiConfigService
         string $websiteCode,
         string $endpointCode
     ): ?ResponseHandlerInterface {
-        $responseHandler = $this->getEndpointConfigurationValue(
+        $componentCode = $this->getEndpointConfigurationValue(
             $apiCode,
             $websiteCode,
             $endpointCode,
             'response_handler'
         );
 
-        if (is_string($responseHandler) && $responseHandler !== '') {
-            return $this->responseHandlerPool->get((string)$responseHandler);
-        }
-
-        return null;
+        return $this->apiComponentResolver->getResponseHandler($componentCode);
     }
 
     public function getEndpointResponseValidator(
@@ -293,17 +297,13 @@ class ApiConfigService
         string $websiteCode,
         string $endpointCode
     ): ?ResponseValidatorInterface {
-        $responseValidator = $this->getEndpointConfigurationValue(
+        $componentCode = $this->getEndpointConfigurationValue(
             $apiCode,
             $websiteCode,
             $endpointCode,
             'response_validator'
         );
 
-        if (is_string($responseValidator) && $responseValidator !== '') {
-            return $this->responseValidatorPool->get((string)$responseValidator);
-        }
-
-        return null;
+        return $this->apiComponentResolver->getResponseValidator($componentCode);
     }
 }

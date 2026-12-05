@@ -13,11 +13,12 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Api;
 
+use Magento\Framework\Exception\LocalizedException;
+use MageStack\ApiIntegration\Api\ApiConfigurationInterface;
+use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
 use MageStack\ApiIntegration\Model\Api\Http\Client as HttpClient;
 use MageStack\ApiIntegration\Model\Api\RetryExecutor;
 use MageStack\ApiIntegration\Model\Cache\ApiResponseCache;
-use Magento\Framework\Exception\LocalizedException;
-use MageStack\ApiIntegration\Model\ApiConfigService;
 
 /**
  * Executes configured API endpoints.
@@ -25,7 +26,8 @@ use MageStack\ApiIntegration\Model\ApiConfigService;
 class EndpointExecutor
 {
     public function __construct(
-        private readonly ApiConfigService $apiConfigService,
+        private readonly ApiConfigurationInterface $apiConfiguration,
+        private readonly EndpointConfigurationInterface $endpointConfiguration,
         private readonly HttpClient $httpClient,
         private readonly RetryExecutor $retryExecutor,
         private readonly ApiResponseCache $responseCache
@@ -41,13 +43,13 @@ class EndpointExecutor
         string $websiteCode,
         string $endpointCode
     ): void {
-        if (!$this->apiConfigService->isEnabled($apiCode, $websiteCode)) {
+        if (!$this->apiConfiguration->isEnabled($apiCode, $websiteCode)) {
             throw new LocalizedException(
                 __('API "%1" is disabled for website "%2".', $apiCode, $websiteCode)
             );
         }
 
-        if (!$this->apiConfigService->isEndpointEnabled(
+        if (!$this->endpointConfiguration->isEndpointEnabled(
             $apiCode,
             $websiteCode,
             $endpointCode
@@ -81,7 +83,7 @@ class EndpointExecutor
     ): mixed {
 
         $method = strtoupper(
-            $this->apiConfigService->getEndpointMethod(
+            $this->endpointConfiguration->getEndpointMethod(
                 $apiCode,
                 $websiteCode,
                 $endpointCode
@@ -121,7 +123,7 @@ class EndpointExecutor
                 $attempt
             );
 
-            $this->apiConfigService
+            $this->endpointConfiguration
                 ->getEndpointResponseValidator(
                     $apiCode,
                     $websiteCode,
@@ -138,9 +140,11 @@ class EndpointExecutor
                     $endpointCode
                 );
             }
+        } else {
+            // log the API to mention cache response 
         }
 
-        $handler = $this->apiConfigService->getEndpointResponseHandler(
+        $handler = $this->endpointConfiguration->getEndpointResponseHandler(
             $apiCode,
             $websiteCode,
             $endpointCode
@@ -169,11 +173,11 @@ class EndpointExecutor
         array $context = []
     ): array {
         // rename to endpoint context validator
-        $this->apiConfigService
+        $this->endpointConfiguration
             ->getEndpointRequestValidator($apiCode, $websiteCode, $endpointCode)
             ?->validate($context);
 
-        $builder = $this->apiConfigService->getEndpointRequestBuilder(
+        $builder = $this->endpointConfiguration->getEndpointRequestBuilder(
             $apiCode,
             $websiteCode,
             $endpointCode
@@ -203,23 +207,23 @@ class EndpointExecutor
         array $context,
         int $attempt
     ): array {
-        $url = $this->apiConfigService->getEndpointUrl(
+        $url = $this->endpointConfiguration->getEndpointUrl(
             $apiCode,
             $websiteCode,
             $endpointCode
         );
 
-        $timeout = $this->apiConfigService->getEndpointTimeout(
+        $timeout = $this->endpointConfiguration->getEndpointTimeout(
             $apiCode,
             $websiteCode,
             $endpointCode
         );
 
-        $headers = (array)($request['headers'] ?? []);
+        $header = (array)($request['header'] ?? []);
         $query = (array)($request['query'] ?? []);
         $body = (array)($request['body'] ?? []);
 
-        if (empty($headers) && empty($body) && empty($query)) {
+        if (empty($header) && empty($body) && empty($query)) {
             throw new LocalizedException(
                 __(
                     'At least one of the request Headers, Body, or Query Parameters must be provided for API "%1", website "%2", endpoint "%3".',
@@ -234,7 +238,7 @@ class EndpointExecutor
             $method,
             $url,
             $timeout,
-            $headers,
+            $header,
             $body,
             $query
         );

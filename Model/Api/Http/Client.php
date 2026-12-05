@@ -34,7 +34,7 @@ class Client
         string $method,
         string $url,
         int $timeout,
-        array $headers = [],
+        array $header = [],
         array $body = [],
         array $query = [],
     ): array {
@@ -49,7 +49,7 @@ class Client
                     $requestBody = $this->serializer->serialize($body);
                 }
 
-                $headers += [
+                $header += [
                     'Content-Type' => 'application/json',
                 ];
             } else {
@@ -62,7 +62,7 @@ class Client
             'method' => strtoupper($method),
             'url' => $url,
             'query' => $query,
-            'headers' => $headers,
+            'header' => $header,
             'body' => $requestBody,
             'timeout' => $timeout,
         ]);
@@ -76,6 +76,9 @@ class Client
             $client->setMethod($method);
             $client->setOptions([
                 'timeout' => $timeout,
+                'maxredirects' => 0,
+                'sslverifypeer' => true,
+                'sslverifyhost' => 2,
             ]);
 
             if ($query !== []) {
@@ -86,7 +89,7 @@ class Client
                 $client->setRawBody($requestBody);
             }
 
-            $client->setHeaders($headers);
+            $client->setHeaders($header);
 
             $response = $client->send();
 

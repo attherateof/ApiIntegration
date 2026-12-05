@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model;
 
-use MageStack\ApiIntegration\Model\Api\AuthHeaderApplier;
+use MageStack\ApiIntegration\Model\Api\AuthApplier;
 use MageStack\ApiIntegration\Model\Api\EndpointExecutor;
 
 /**
@@ -23,7 +23,7 @@ class ApiService
 {
     public function __construct(
         private readonly EndpointExecutor $endpointExecutor,
-        private readonly AuthHeaderApplier $authHeaderApplier
+        private readonly AuthApplier $authApplier
     ) {}
 
     /**
@@ -40,23 +40,23 @@ class ApiService
         string $websiteCode,
         string $endpointCode,
         array $context = [],
-        int $attempt = 0
+        int $attempt = 0,
+        bool $applyAuth = true
     ): array {
+
         $this->endpointExecutor->assertEnabled(
             $apiCode,
             $websiteCode,
             $endpointCode
         );
 
-        $auth =  $this->authHeaderApplier->apply(
-            $apiCode,
-            $websiteCode
-        );
-
-        $context['headers'] = array_merge(
-            $context['headers'] ?? [],
-            $auth
-        );
+        if ($applyAuth) {
+            $context =  $this->authApplier->apply(
+                $apiCode,
+                $websiteCode,
+                $context
+            );
+        }
 
         return $this->endpointExecutor->execute(
             $apiCode,

@@ -21,7 +21,7 @@
     <xs:simpleType name="configIdentifierType">
         <xs:restriction base="xs:string">
             <xs:maxLength value="64"/>
-            <xs:pattern value="[a-z]([a-z0-9]*(_[a-z0-9]+)*)"/>
+            <xs:pattern value="[a-z][a-z0-9]*(_[a-z0-9]+)*"/>
         </xs:restriction>
     </xs:simpleType>
     <xs:simpleType name="httpStatusCodeType">
@@ -73,25 +73,70 @@
     <xs:complexType name="authenticationType">
         <xs:sequence>
             <xs:element name="type" type="configIdentifierType"/>
-            <xs:element name="endpoint_id" type="configIdentifierType" minOccurs="0"/>
-            <xs:element name="configuration" type="authenticationConfigurationType" minOccurs="0"/>
+            <xs:element name="controller"
+                type="xs:string"
+                minOccurs="0"/>
+
+            <xs:element name="location"
+                type="authenticationLocationType"
+                minOccurs="0"/>
+
+            <xs:element name="key"
+                type="xs:string"
+                minOccurs="0"/>
+
+            <xs:element name="prefix"
+                type="xs:string"
+                minOccurs="0"/>
+
+            <xs:element name="configuration"
+                type="authenticationConfigurationType"
+                minOccurs="0"/>
         </xs:sequence>
     </xs:complexType>
+    <xs:simpleType name="authenticationLocationType">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="header"/>
+            <xs:enumeration value="query"/>
+            <xs:enumeration value="body"/>
+        </xs:restriction>
+    </xs:simpleType>
     <xs:complexType name="authenticationConfigurationType">
         <xs:sequence>
             <xs:element name="field" type="authenticationConfigurationFieldType" minOccurs="0" maxOccurs="unbounded"/>
         </xs:sequence>
     </xs:complexType>
     <xs:complexType name="authenticationConfigurationFieldType">
-        <xs:attribute name="name" type="configIdentifierType" use="required"/>
-        <xs:attribute name="label" type="xs:string" use="optional"/>
-        <xs:attribute name="type" type="authenticationFieldInputType" use="optional" default="text"/>
-        <xs:attribute name="encrypted" type="xs:boolean" use="optional" default="false"/>
-        <xs:attribute name="class" type="xs:string" use="optional"/>
-        <xs:attribute name="value" type="xs:string" use="optional"/>
+        <xs:attribute name="name"
+            type="configIdentifierType"
+            use="required"/>
+
+        <xs:attribute name="label"
+            type="xs:string"/>
+
+        <xs:attribute name="type"
+            type="authenticationFieldInputType"
+            default="text"/>
+
+        <xs:attribute name="encrypted"
+            type="xs:boolean"
+            default="false"/>
+
+        <xs:attribute name="required"
+            type="xs:boolean"
+            default="false"/>
+
+        <xs:attribute name="class"
+            type="xs:string"/>
+
+        <xs:attribute name="value"
+            type="xs:string"/>
+
+        <xs:attribute name="options"
+            type="xs:string"/>
     </xs:complexType>
     <xs:simpleType name="authenticationFieldInputType">
-    <xs:restriction base="xs:string">
+        <xs:restriction base="xs:string">
             <xs:enumeration value="text"/>
             <xs:enumeration value="password"/>
             <xs:enumeration value="textarea"/>
@@ -109,7 +154,6 @@
     <xs:complexType name="cacheType">
         <xs:attribute name="enabled" type="xs:boolean" use="optional" default="false"/>
         <xs:attribute name="ttl" type="xs:positiveInteger" use="optional" default="3600"/>
-        <xs:attribute name="key_prefix" type="xs:string" use="optional"/>
     </xs:complexType>
     <xs:complexType name="endpointsType">
         <xs:sequence>
@@ -127,7 +171,6 @@
         </xs:sequence>
         <xs:attribute name="id" type="configIdentifierType" use="required"/>
         <xs:attribute name="path" type="xs:string" use="required"/>
-        <xs:attribute name="guest" type="xs:boolean" use="optional" default="false"/>
         <xs:attribute name="method" type="httpMethodType" use="optional" default="GET"/>
         <xs:attribute name="enabled" type="xs:boolean" use="optional" default="true"/>
         <xs:attribute name="timeout" type="xs:positiveInteger" use="optional" default="30"/>

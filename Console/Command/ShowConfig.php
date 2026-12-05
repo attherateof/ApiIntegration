@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Console\Command;
 
 use Magento\Framework\Console\Cli;
-use MageStack\ApiIntegration\Model\ApiConfigService;
+use MageStack\ApiIntegration\Api\ApiConfigurationInterface;
+use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -14,7 +15,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 class ShowConfig extends Command
 {
     public function __construct(
-        private readonly ApiConfigService $apiConfigService
+        private readonly ApiConfigurationInterface $apiConfiguration,
+        private readonly EndpointConfigurationInterface $endpointConfiguration
     ) {
         parent::__construct();
     }
@@ -36,18 +38,18 @@ class ShowConfig extends Command
             $apiCode = (string)$input->getArgument('api-code');
             $websiteCode = (string)$input->getArgument('website-code');
             $endpointCode = (string)$input->getArgument('endpoint-code');
-            $environment = $this->apiConfigService->getEnvironment($apiCode, $websiteCode);
-            $authValues = $this->apiConfigService->getAuthValues($apiCode, $websiteCode);
+            $environment = $this->apiConfiguration->getEnvironment($apiCode, $websiteCode);
+            $authValues = $this->apiConfiguration->getAuthValues($apiCode, $websiteCode);
 
             $configuration = [
-                'enabled' => $this->apiConfigService->isEnabled($apiCode, $websiteCode) && $this->apiConfigService->isEndpointEnabled(
+                'enabled' => $this->apiConfiguration->isEnabled($apiCode, $websiteCode) && $this->endpointConfiguration->isEndpointEnabled(
                     $apiCode,
                     $websiteCode,
                     $endpointCode
                 ),
                 'environment' => $environment,
                 'authentication' => [
-                    'type' => $this->apiConfigService->getAuthType(
+                    'type' => $this->apiConfiguration->getAuthType(
                         $apiCode,
                         $websiteCode
                     ),
@@ -57,77 +59,77 @@ class ShowConfig extends Command
                     ),
                 ],
                 'endpoint' => [
-                    'key' => $this->apiConfigService->getEndpointCacheKeyPrefix(
+                    'key' => $this->endpointConfiguration->getEndpointCacheKeyPrefix(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'method' => $this->apiConfigService->getEndpointMethod(
+                    'method' => $this->endpointConfiguration->getEndpointMethod(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'url' => $this->apiConfigService->getEndpointUrl(
+                    'url' => $this->endpointConfiguration->getEndpointUrl(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'timeout' => $this->apiConfigService->getEndpointTimeout(
+                    'timeout' => $this->endpointConfiguration->getEndpointTimeout(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
                     'cache' => [
-                        'enabled' => $this->apiConfigService->isEndpointCacheEnabled(
+                        'enabled' => $this->endpointConfiguration->isEndpointCacheEnabled(
                             $apiCode,
                             $websiteCode,
                             $endpointCode
                         ),
-                        'ttl' => $this->apiConfigService->getEndpointCacheTtl(
+                        'ttl' => $this->endpointConfiguration->getEndpointCacheTtl(
                             $apiCode,
                             $websiteCode,
                             $endpointCode
                         )
                     ],
                     'retry' => [
-                        'enabled' => $this->apiConfigService->isEndpointRetryEnabled(
+                        'enabled' => $this->endpointConfiguration->isEndpointRetryEnabled(
                             $apiCode,
                             $websiteCode,
                             $endpointCode
                         ),
-                        'max_attempts' => $this->apiConfigService->getEndpointRetryMaxAttempts(
+                        'max_attempts' => $this->endpointConfiguration->getEndpointRetryMaxAttempts(
                             $apiCode,
                             $websiteCode,
                             $endpointCode
                         ),
-                        'backoff_multiplier' => $this->apiConfigService
+                        'backoff_multiplier' => $this->endpointConfiguration
                             ->getEndpointRetryBackoffMultiplier(
                                 $apiCode,
                                 $websiteCode,
                                 $endpointCode
                             ),
-                        'http_codes' => $this->apiConfigService->getEndpointRetryHttpCodes(
+                        'http_codes' => $this->endpointConfiguration->getEndpointRetryHttpCodes(
                             $apiCode,
                             $websiteCode,
                             $endpointCode
                         ),
                     ],
-                    'request_builder' => $this->apiConfigService->getEndpointRequestBuilder(
+                    'request_builder' => $this->endpointConfiguration->getEndpointRequestBuilder(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'request_validator' => $this->apiConfigService->getEndpointRequestValidator(
+                    'request_validator' => $this->endpointConfiguration->getEndpointRequestValidator(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'response_handler' => $this->apiConfigService->getEndpointResponseHandler(
+                    'response_handler' => $this->endpointConfiguration->getEndpointResponseHandler(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'response_validator' => $this->apiConfigService->getEndpointResponseValidator(
+                    'response_validator' => $this->endpointConfiguration->getEndpointResponseValidator(
                         $apiCode,
                         $websiteCode,
                         $endpointCode

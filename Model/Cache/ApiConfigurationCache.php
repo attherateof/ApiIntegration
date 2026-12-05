@@ -14,22 +14,22 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Model\Cache;
 
 use InvalidArgumentException;
-use JsonException;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Exception\LocalizedException;
-use MageStack\ApiIntegration\Model\AdminConfig\Dynamic\ApiConfigReader;
+use MageStack\ApiIntegration\Api\ApiConfigReaderInterface;
+use MageStack\ApiIntegration\Api\ApiConfigurationCacheInterface;
 use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
 
 /**
- * Caches API-level configuration values.
+ * Caches API configuration values.
  */
-class ApiConfigurationCache
+class ApiConfigurationCache implements ApiConfigurationCacheInterface
 {
     private const CACHE_TAG = ApiIntegration::CACHE_TAG . '_CONFIG';
 
     public function __construct(
-        private readonly ApiIntegration $cache,
-        private readonly ApiConfigReader $apiConfigReader,
+        private readonly ConfigurationValueCache $configurationValueCache,
+        private readonly ApiConfigReaderInterface $apiConfigReader,
         private readonly EncryptorInterface $encryptor
     ) {}
 
@@ -75,13 +75,43 @@ class ApiConfigurationCache
         );
     }
 
-    public function getAuthEndPointCode(string $apiCode, string $websiteCode): ?string
+    public function getAuthController(string $apiCode, string $websiteCode): ?string
     {
         return $this->getCachedValue(
             $apiCode,
             $websiteCode,
-            'auth_end_point_id',
-            fn(): ?string => $this->apiConfigReader->getAuthEndPointCode($apiCode, $websiteCode)
+            'auth_controller',
+            fn(): ?string => $this->apiConfigReader->getAuthController($apiCode, $websiteCode)
+        );
+    }
+
+    public function getAuthLocation(string $apiCode, string $websiteCode): ?string
+    {
+        return $this->getCachedValue(
+            $apiCode,
+            $websiteCode,
+            'auth_location',
+            fn(): ?string => $this->apiConfigReader->getAuthLocation($apiCode, $websiteCode)
+        );
+    }
+
+    public function getAuthKey(string $apiCode, string $websiteCode): ?string
+    {
+        return $this->getCachedValue(
+            $apiCode,
+            $websiteCode,
+            'auth_key',
+            fn(): ?string => $this->apiConfigReader->getAuthKey($apiCode, $websiteCode)
+        );
+    }
+
+    public function getAuthPrefix(string $apiCode, string $websiteCode): ?string
+    {
+        return $this->getCachedValue(
+            $apiCode,
+            $websiteCode,
+            'auth_prefix',
+            fn(): ?string => $this->apiConfigReader->getAuthPrefix($apiCode, $websiteCode)
         );
     }
 
@@ -119,18 +149,14 @@ class ApiConfigurationCache
     ): mixed {
         $this->validateIdentifiers($apiCode, $websiteCode);
         $cacheKey = $this->getCacheKey($apiCode, $websiteCode, $configurationCode);
-        $cachedValue = $this->cache->load($cacheKey);
+        $cachedValue = $this->configurationValueCache->load($cacheKey);
 
-        if ($cachedValue !== false) {
-            try {
-                return $this->decodeCacheValue($cachedValue);
-            } catch (LocalizedException) {
-                $this->cache->remove($cacheKey);
-            }
+        if ($cachedValue['hit']) {
+            return $cachedValue['value'];
         }
 
         $value = $resolver();
-        $this->saveCacheValue($cacheKey, $value);
+        $this->configurationValueCache->save($cacheKey, $value, [self::CACHE_TAG]);
 
         return $value;
     }
@@ -163,38 +189,6 @@ class ApiConfigurationCache
         }
 
         return $values;
-    }
-
-    /**
-     * @throws LocalizedException
-     */
-    private function decodeCacheValue(string $value): mixed
-    {
-        try {
-            return json_decode($value, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException $exception) {
-            throw new LocalizedException(
-                __('Unable to decode API configuration cache value.'),
-                $exception
-            );
-        }
-    }
-
-    /**
-     * @throws LocalizedException
-     */
-    private function saveCacheValue(string $cacheKey, mixed $value): void
-    {
-        try {
-            $encodedValue = json_encode($value, JSON_THROW_ON_ERROR);
-        } catch (JsonException $exception) {
-            throw new LocalizedException(
-                __('Unable to encode API configuration cache value.'),
-                $exception
-            );
-        }
-
-        $this->cache->save($encodedValue, $cacheKey, [self::CACHE_TAG]);
     }
 
     private function getCacheKey(

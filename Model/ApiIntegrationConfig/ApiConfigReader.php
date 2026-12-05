@@ -12,21 +12,19 @@
 
 declare(strict_types=1);
 
-namespace MageStack\ApiIntegration\Model\AdminConfig\Dynamic;
+namespace MageStack\ApiIntegration\Model\ApiIntegrationConfig;
 
+use MageStack\ApiIntegration\Api\ApiConfigReaderInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Store\Model\ScopeInterface;
-use MageStack\ApiIntegration\Model\ApiIntegrationConfig\ConfigProvider;
+use MageStack\ApiIntegration\Model\AdminConfig\Dynamic\PathBuilder;
 use MageStack\ApiIntegration\Model\AdminConfig\Dynamic\Source\Environments;
 
 /**
- * Reads saved API integration settings at website scope (falling back to default) and decrypts credentials;
- *
- * Class ApiConfigReader
- * @namespace MageStack\ApiIntegration\Model\AdminConfig\Dynamic
+ * Reads API integration settings.
  */
-class ApiConfigReader
+class ApiConfigReader implements ApiConfigReaderInterface
 {
     /**
      * Runtime configuration cache.
@@ -107,11 +105,32 @@ class ApiConfigReader
         return $type !== null ? (string)$type : null;
     }
 
-    public function getAuthEndPointCode(string $apiCode, string $websiteCode): ?string
+    public function getAuthController(string $apiCode, string $websiteCode): ?string
     {
-        $endpointId = $this->getWebsiteConfig($apiCode, $websiteCode)['authentication']['endpoint_id'] ?? null;
+        $controllerId = $this->getWebsiteConfig($apiCode, $websiteCode)['authentication']['controller'] ?? null;
 
-        return $endpointId !== null ? (string)$endpointId : null;
+        return $controllerId !== null ? (string)$controllerId : null;
+    }
+
+    public function getAuthLocation(string $apiCode, string $websiteCode): ?string
+    {
+        $location = $this->getWebsiteConfig($apiCode, $websiteCode)['authentication']['location'] ?? null;
+
+        return $location !== null ? (string)$location : null;
+    }
+
+    public function getAuthKey(string $apiCode, string $websiteCode): ?string
+    {
+        $key = $this->getWebsiteConfig($apiCode, $websiteCode)['authentication']['key'] ?? null;
+
+        return $key !== null ? (string)$key : null;
+    }
+
+    public function getAuthPrefix(string $apiCode, string $websiteCode): ?string
+    {
+        $prefix = $this->getWebsiteConfig($apiCode, $websiteCode)['authentication']['prefix'] ?? null;
+
+        return $prefix !== null ? (string)$prefix : null;
     }
 
     /**

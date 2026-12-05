@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Api;
 
-use MageStack\ApiIntegration\Model\ApiConfigService;
+use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
 
 /**
  * Boilerplate for running an HTTP operation with a retry policy;
@@ -26,7 +26,7 @@ use MageStack\ApiIntegration\Model\ApiConfigService;
 class RetryExecutor
 {
     public function __construct(
-        private readonly ApiConfigService $apiConfigService
+        private readonly EndpointConfigurationInterface $endpointConfiguration
     ) {}
 
     public function execute(
@@ -37,25 +37,25 @@ class RetryExecutor
         int $responseStatusCode,
         int $attempt
     ): void {
-        if ($this->apiConfigService->isEndpointRetryEnabled($apiCode, $websiteCode, $endpointCode)) {
+        if ($this->endpointConfiguration->isEndpointRetryEnabled($apiCode, $websiteCode, $endpointCode)) {
             // log
             return;
         }
 
-        $maxAttempt = $this->apiConfigService->getEndpointRetryMaxAttempts($apiCode, $websiteCode, $endpointCode);
+        $maxAttempt = $this->endpointConfiguration->getEndpointRetryMaxAttempts($apiCode, $websiteCode, $endpointCode);
         if ($maxAttempt <= $attempt) {
             // log
             return;
         }
 
-        $eligibleRetryHttpCodes = $this->apiConfigService->getEndpointRetryHttpCodes($apiCode, $websiteCode, $endpointCode);
+        $eligibleRetryHttpCodes = $this->endpointConfiguration->getEndpointRetryHttpCodes($apiCode, $websiteCode, $endpointCode);
 
         if (!in_array($responseStatusCode, $eligibleRetryHttpCodes, true)) {
 
             return;
         }
 
-        $backOffMultiplier = $this->apiConfigService->getEndpointRetryBackoffMultiplier($apiCode, $websiteCode, $endpointCode);
+        $backOffMultiplier = $this->endpointConfiguration->getEndpointRetryBackoffMultiplier($apiCode, $websiteCode, $endpointCode);
 
         // serialize context array to json string
 
