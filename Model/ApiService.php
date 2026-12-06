@@ -25,7 +25,7 @@ use Psr\Log\LoggerInterface;
  * Pipeline: validate enabled state -> prepare request -> cache lookup ->
  * dispatch -> validate response -> cache response -> handle response.
  */
-class Trigger
+class ApiService
 {
     public function __construct(
         private readonly ApiConfigService $apiConfiguration,
