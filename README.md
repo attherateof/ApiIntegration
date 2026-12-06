@@ -153,7 +153,7 @@ For example, register an authentication controller in the integrating module's `
 
 The module's component pools are empty by default. A request builder must return the `header`, `body`, and/or `query` structure consumed by the HTTP executor. Validators and handlers run at their respective request/response stages; response handlers receive the raw response structure.
 
-`ApiConfigService` is the configuration facade and implements the separate `ApiConfigurationInterface`, `ApiResilienceConfigInterface`, and `EndpointConfigurationInterface` contracts. It exposes cached idempotency, circuit-breaker, and rate-limit settings through the resilience contract. `ApiService` is the endpoint execution entry point.
+`ApiConfigService` is the configuration facade. It exposes API, endpoint, and cached resilience settings through one concrete service. `ApiService` is the endpoint execution entry point.
 
 ## Resilience controls
 
@@ -183,7 +183,7 @@ Authentication values are redacted in CLI output. This command displays configur
 ## Current limitations
 
 - **Retries are not implemented.** Retry configuration is parsed, resolved, and shown by the diagnostic command, but `RetryExecutor` does not schedule, persist, or perform another request. Backoff and attempt settings currently have no execution effect.
-- The default resilience state storage uses the Magento cache and non-atomic counter updates. Concurrent requests may under-count rate-limit usage, and more than one circuit-breaker probe may pass while half-open. Replace `ResilienceStateStorageInterface` through DI if strict atomic or distributed guarantees are required.
+- The default resilience state storage uses the Magento cache and non-atomic counter updates. Concurrent requests may under-count rate-limit usage, and more than one circuit-breaker probe may pass while half-open. Replace the storage implementation through DI if strict atomic or distributed guarantees are required.
 - Fixed-window rate limiting can admit up to roughly twice the configured limit around a window boundary. It rejects instead of delaying callers, and only numeric `Retry-After` values are interpreted.
 - The schema accepts authentication field attributes such as `required`, `class`, `value`, and `options`; dynamic admin field generation currently uses only `label`, `type`, and `encrypted`.
 - The module includes focused unit tests for configuration conversion/reading/caching, service delegation, endpoint execution, the circuit breaker, and the rate limiter, but no end-to-end integration suite.
@@ -197,7 +197,7 @@ Treat the module as an integration framework in development, not as a complete p
 
 ## Architecture
 
-The module uses Magento dependency injection, merged XML configuration with XSD validation, scoped configuration, encrypted config fields, a dedicated cache type, the HTTP client, admin configuration plugins, observers, and Symfony Console. Public contracts are in `Api/`; implementations are in `Model/`. `ApiConfigService` composes the configuration caches and component resolver, while `EndpointExecutor` coordinates request processing, transport, response caching, and resilience controls.
+The module uses Magento dependency injection, merged XML configuration with XSD validation, scoped configuration, encrypted config fields, a dedicated cache type, the HTTP client, admin configuration plugins, observers, and Symfony Console. Extension interfaces for API components are in `Api/Api/Pool/`; implementations and internal collaborators are in `Model/`. `ApiConfigService` composes the configuration caches and component resolver, while `EndpointExecutor` coordinates request processing, transport, response caching, and resilience controls.
 
 ## Contributing
 

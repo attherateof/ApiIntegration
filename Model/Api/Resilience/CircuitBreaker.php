@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Model\Api\Resilience;
 
 use MageStack\ApiIntegration\Model\Cache\Resilience\StateStorage;
+use MageStack\ApiIntegration\Model\ApiConfigService;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use Magento\Framework\Exception\LocalizedException;
 use Psr\Log\LoggerInterface;
@@ -43,32 +44,26 @@ class CircuitBreaker
      */
     public function __construct(
         private readonly StateStorage $storage,
+        private readonly ApiConfigService $apiConfiguration,
         private readonly DateTime $dateTime,
         private readonly LoggerInterface $logger
-    ) {
-    }
+    ) {}
 
     /**
      * Reject the call while the circuit is open.
      *
-     * @param string           $apiCode
-     * @param string           $websiteCode
-     * @param bool             $enabled
-     * @param int              $openSeconds
-     * @param int              $failureWindowSeconds
-     *
-     * @return void
-     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * 
      * @throws LocalizedException
+     * 
+     * @return void
      */
     public function assertCallPermitted(
         string $apiCode,
-        string $websiteCode,
-        bool $enabled,
-        int $openSeconds,
-        int $failureWindowSeconds
+        string $websiteCode
     ): void {
-        if (!$enabled) {
+        if (!$this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode)) {
             return;
         }
 
@@ -78,6 +73,8 @@ class CircuitBreaker
         if (($circuit['state'] ?? self::STATE_CLOSED) !== self::STATE_OPEN) {
             return;
         }
+
+        $openSeconds = $this->apiConfiguration->getCircuitBreakerOpenSeconds($apiCode, $websiteCode);
 
         $retryAfter = (int)($circuit['opened_at'] ?? 0)
             + $openSeconds
@@ -96,6 +93,7 @@ class CircuitBreaker
 
         // Cool-down elapsed: allow probe calls through.
         $circuit['state'] = self::STATE_HALF_OPEN;
+        $failureWindowSeconds = $this->apiConfiguration->getCircuitBreakerFailureWindowSeconds($apiCode, $websiteCode);
         $this->storage->set($key, $circuit, $this->resolveTtl($openSeconds, $failureWindowSeconds));
 
         $this->logger->info(
@@ -112,16 +110,14 @@ class CircuitBreaker
      *
      * @param string           $apiCode
      * @param string           $websiteCode
-     * @param bool             $enabled
      *
      * @return void
      */
     public function recordSuccess(
         string $apiCode,
-        string $websiteCode,
-        bool $enabled
+        string $websiteCode
     ): void {
-        if (!$enabled) {
+        if (!$this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode)) {
             return;
         }
 
@@ -159,8 +155,6 @@ class CircuitBreaker
      * @param string           $websiteCode
      * @param bool             $enabled
      * @param int              $failureThreshold
-     * @param int              $failureWindowSeconds
-     * @param int              $openSeconds
      * @param string           $reason Short description of the failure; must not contain secrets.
      *
      * @return void
@@ -168,13 +162,9 @@ class CircuitBreaker
     public function recordFailure(
         string $apiCode,
         string $websiteCode,
-        bool $enabled,
-        int $failureThreshold,
-        int $failureWindowSeconds,
-        int $openSeconds,
         string $reason
     ): void {
-        if (!$enabled) {
+        if (!$this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode)) {
             return;
         }
 
@@ -186,6 +176,8 @@ class CircuitBreaker
             return;
         }
 
+        $openSeconds = $this->apiConfiguration->getCircuitBreakerOpenSeconds($apiCode, $websiteCode);
+        $failureWindowSeconds = $this->apiConfiguration->getCircuitBreakerFailureWindowSeconds($apiCode, $websiteCode);
         if ($state === self::STATE_HALF_OPEN) {
             $this->open(
                 $key,
@@ -210,6 +202,8 @@ class CircuitBreaker
         }
 
         $failures++;
+
+        $failureThreshold = $this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode);
 
         if ($failures >= $failureThreshold) {
             $this->open(

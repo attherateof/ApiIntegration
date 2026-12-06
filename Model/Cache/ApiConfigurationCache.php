@@ -16,26 +16,21 @@ namespace MageStack\ApiIntegration\Model\Cache;
 use InvalidArgumentException;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Exception\LocalizedException;
-use MageStack\ApiIntegration\Api\ApiConfigReaderInterface;
-use MageStack\ApiIntegration\Api\ApiConfigurationCacheInterface;
-use MageStack\ApiIntegration\Api\ApiResilienceConfigCacheInterface;
-use MageStack\ApiIntegration\Api\ApiResilienceConfigReaderInterface;
+use MageStack\ApiIntegration\Model\ApiIntegrationConfig\ApiConfigReader;
 use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
 
 /**
  * Caches API configuration values.
  */
-class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResilienceConfigCacheInterface
+class ApiConfigurationCache
 {
     private const CACHE_TAG = ApiIntegration::CACHE_TAG . '_CONFIG';
 
     public function __construct(
         private readonly ConfigurationValueCache $configurationValueCache,
-        private readonly ApiConfigReaderInterface $apiConfigReader,
-        private readonly ApiResilienceConfigReaderInterface $apiResilienceConfigReader,
+        private readonly ApiConfigReader $apiConfigReader,
         private readonly EncryptorInterface $encryptor
-    ) {
-    }
+    ) {}
 
     public function isEnabled(string $apiCode, string $websiteCode): bool
     {
@@ -156,7 +151,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'idempotency_enabled_' . $endpointCode,
-            fn(): ?bool => $this->apiResilienceConfigReader->getIdempotencyEnabled(
+            fn(): ?bool => $this->apiConfigReader->getIdempotencyEnabled(
                 $apiCode,
                 $websiteCode,
                 $endpointCode
@@ -182,7 +177,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'idempotency_header_' . $endpointCode,
-            fn(): ?string => $this->apiResilienceConfigReader->getIdempotencyHeader(
+            fn(): ?string => $this->apiConfigReader->getIdempotencyHeader(
                 $apiCode,
                 $websiteCode,
                 $endpointCode
@@ -208,7 +203,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'idempotency_methods_' . $endpointCode,
-            fn(): ?array => $this->apiResilienceConfigReader->getIdempotencyMethods(
+            fn(): ?array => $this->apiConfigReader->getIdempotencyMethods(
                 $apiCode,
                 $websiteCode,
                 $endpointCode
@@ -230,7 +225,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'circuit_breaker_enabled',
-            fn(): ?bool => $this->apiResilienceConfigReader->getCircuitBreakerEnabled(
+            fn(): ?bool => $this->apiConfigReader->getCircuitBreakerEnabled(
                 $apiCode,
                 $websiteCode
             )
@@ -250,7 +245,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'circuit_breaker_failure_threshold',
-            fn(): ?int => $this->apiResilienceConfigReader->getCircuitBreakerFailureThreshold(
+            fn(): ?int => $this->apiConfigReader->getCircuitBreakerFailureThreshold(
                 $apiCode,
                 $websiteCode
             )
@@ -270,7 +265,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'circuit_breaker_failure_window_seconds',
-            fn(): ?int => $this->apiResilienceConfigReader->getCircuitBreakerFailureWindowSeconds(
+            fn(): ?int => $this->apiConfigReader->getCircuitBreakerFailureWindowSeconds(
                 $apiCode,
                 $websiteCode
             )
@@ -290,7 +285,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'circuit_breaker_open_seconds',
-            fn(): ?int => $this->apiResilienceConfigReader->getCircuitBreakerOpenSeconds(
+            fn(): ?int => $this->apiConfigReader->getCircuitBreakerOpenSeconds(
                 $apiCode,
                 $websiteCode
             )
@@ -310,7 +305,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'circuit_breaker_failure_status_from',
-            fn(): ?int => $this->apiResilienceConfigReader->getCircuitBreakerFailureStatusFrom(
+            fn(): ?int => $this->apiConfigReader->getCircuitBreakerFailureStatusFrom(
                 $apiCode,
                 $websiteCode
             )
@@ -330,7 +325,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'rate_limit_enabled',
-            fn(): ?bool => $this->apiResilienceConfigReader->getRateLimitEnabled(
+            fn(): ?bool => $this->apiConfigReader->getRateLimitEnabled(
                 $apiCode,
                 $websiteCode
             )
@@ -350,7 +345,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'rate_limit_requests',
-            fn(): ?int => $this->apiResilienceConfigReader->getRateLimitRequests(
+            fn(): ?int => $this->apiConfigReader->getRateLimitRequests(
                 $apiCode,
                 $websiteCode
             )
@@ -370,7 +365,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'rate_limit_period_seconds',
-            fn(): ?int => $this->apiResilienceConfigReader->getRateLimitPeriodSeconds(
+            fn(): ?int => $this->apiConfigReader->getRateLimitPeriodSeconds(
                 $apiCode,
                 $websiteCode
             )
@@ -390,7 +385,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'rate_limit_honor_retry_after',
-            fn(): ?bool => $this->apiResilienceConfigReader->getRateLimitHonorRetryAfter(
+            fn(): ?bool => $this->apiConfigReader->getRateLimitHonorRetryAfter(
                 $apiCode,
                 $websiteCode
             )
@@ -410,7 +405,7 @@ class ApiConfigurationCache implements ApiConfigurationCacheInterface, ApiResili
             $apiCode,
             $websiteCode,
             'rate_limit_max_block_seconds',
-            fn(): ?int => $this->apiResilienceConfigReader->getRateLimitMaxBlockSeconds(
+            fn(): ?int => $this->apiConfigReader->getRateLimitMaxBlockSeconds(
                 $apiCode,
                 $websiteCode
             )

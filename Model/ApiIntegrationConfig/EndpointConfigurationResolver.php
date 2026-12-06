@@ -14,12 +14,11 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Model\ApiIntegrationConfig;
 
 use InvalidArgumentException;
-use MageStack\ApiIntegration\Api\EndpointConfigurationResolverInterface;
 
 /**
  * Resolves endpoint configuration inheritance and defaults.
  */
-class EndpointConfigurationResolver implements EndpointConfigurationResolverInterface
+class EndpointConfigurationResolver
 {
     private const DEFAULT_TIMEOUT = 30;
 

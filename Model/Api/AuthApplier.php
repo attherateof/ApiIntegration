@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Model\Api;
 
 use Magento\Framework\Exception\LocalizedException;
-use MageStack\ApiIntegration\Api\ApiConfigurationInterface;
+use MageStack\ApiIntegration\Model\ApiConfigService;
 
 /**
  * Applies authentication credentials to API request context.
@@ -21,7 +21,7 @@ class AuthApplier
     private const AUTH_LOCATION_BODY = 'body';
 
     public function __construct(
-        private readonly ApiConfigurationInterface $apiConfiguration
+        private readonly ApiConfigService $apiConfiguration
     ) {}
 
     /**

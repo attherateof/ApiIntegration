@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Model\Cache;
 
 use Magento\Framework\Serialize\SerializerInterface;
-use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
+use MageStack\ApiIntegration\Model\ApiConfigService;
 use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
 
 /**
@@ -30,7 +30,7 @@ class ApiResponseCache
     private const CACHE_TAG = ApiIntegration::CACHE_TAG . '_END_POINT_RESPONSE';
 
     public function __construct(
-        private readonly EndpointConfigurationInterface $endpointConfiguration,
+        private readonly ApiConfigService $endpointConfiguration,
         private readonly ApiIntegration $cache,
         private readonly SerializerInterface $serializer
     ) {}

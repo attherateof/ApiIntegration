@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Api;
 
-use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
+use MageStack\ApiIntegration\Model\ApiConfigService;
 
 /**
  * Boilerplate for running an HTTP operation with a retry policy;
@@ -26,7 +26,7 @@ use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
 class RetryExecutor
 {
     public function __construct(
-        private readonly EndpointConfigurationInterface $endpointConfiguration
+        private readonly ApiConfigService $endpointConfiguration
     ) {}
 
     public function execute(

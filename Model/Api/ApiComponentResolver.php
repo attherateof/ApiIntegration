@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Api;
 
-use MageStack\ApiIntegration\Api\ApiComponentResolverInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\AuthControllerInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\RequestBuilderInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\RequestValidatorInterface;
@@ -23,7 +22,7 @@ use MageStack\ApiIntegration\Api\Api\Pool\ResponseValidatorInterface;
 /**
  * Resolves API component codes through their configured pools.
  */
-class ApiComponentResolver implements ApiComponentResolverInterface
+class ApiComponentResolver
 {
     public function __construct(
         private readonly Pool $requestBuilderPool,

@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Cache\Resilience;
 
-use MageStack\ApiIntegration\Api\ResilienceStateStorageInterface;
 use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
 use Magento\Framework\Serialize\SerializerInterface;
 use Psr\Log\LoggerInterface;
@@ -29,7 +28,7 @@ use Psr\Log\LoggerInterface;
  *
  * @namespace MageStack\ApiIntegration\Model\Api\Resilience
  */
-class StateStorage implements ResilienceStateStorageInterface
+class StateStorage
 {
     private const ID_PREFIX = 'MAGESTACK_API_RESILIENCE_';
     private const CACHE_TAG = 'MAGESTACK_API_RESILIENCE';

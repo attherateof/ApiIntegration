@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Console\Command;
 
 use Magento\Framework\Console\Cli;
-use MageStack\ApiIntegration\Api\ApiConfigurationInterface;
-use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
+use MageStack\ApiIntegration\Model\ApiConfigService;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -15,8 +14,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 class ShowConfig extends Command
 {
     public function __construct(
-        private readonly ApiConfigurationInterface $apiConfiguration,
-        private readonly EndpointConfigurationInterface $endpointConfiguration
+        private readonly ApiConfigService $apiConfiguration
+
     ) {
         parent::__construct();
     }
@@ -42,7 +41,7 @@ class ShowConfig extends Command
             $authValues = $this->apiConfiguration->getAuthValues($apiCode, $websiteCode);
 
             $configuration = [
-                'enabled' => $this->apiConfiguration->isEnabled($apiCode, $websiteCode) && $this->endpointConfiguration->isEndpointEnabled(
+                'enabled' => $this->apiConfiguration->isEnabled($apiCode, $websiteCode) && $this->apiConfiguration->isEndpointEnabled(
                     $apiCode,
                     $websiteCode,
                     $endpointCode
@@ -59,77 +58,77 @@ class ShowConfig extends Command
                     ),
                 ],
                 'endpoint' => [
-                    'key' => $this->endpointConfiguration->getEndpointCacheKeyPrefix(
+                    'key' => $this->apiConfiguration->getEndpointCacheKeyPrefix(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'method' => $this->endpointConfiguration->getEndpointMethod(
+                    'method' => $this->apiConfiguration->getEndpointMethod(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'url' => $this->endpointConfiguration->getEndpointUrl(
+                    'url' => $this->apiConfiguration->getEndpointUrl(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'timeout' => $this->endpointConfiguration->getEndpointTimeout(
+                    'timeout' => $this->apiConfiguration->getEndpointTimeout(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
                     'cache' => [
-                        'enabled' => $this->endpointConfiguration->isEndpointCacheEnabled(
+                        'enabled' => $this->apiConfiguration->isEndpointCacheEnabled(
                             $apiCode,
                             $websiteCode,
                             $endpointCode
                         ),
-                        'ttl' => $this->endpointConfiguration->getEndpointCacheTtl(
+                        'ttl' => $this->apiConfiguration->getEndpointCacheTtl(
                             $apiCode,
                             $websiteCode,
                             $endpointCode
                         )
                     ],
                     'retry' => [
-                        'enabled' => $this->endpointConfiguration->isEndpointRetryEnabled(
+                        'enabled' => $this->apiConfiguration->isEndpointRetryEnabled(
                             $apiCode,
                             $websiteCode,
                             $endpointCode
                         ),
-                        'max_attempts' => $this->endpointConfiguration->getEndpointRetryMaxAttempts(
+                        'max_attempts' => $this->apiConfiguration->getEndpointRetryMaxAttempts(
                             $apiCode,
                             $websiteCode,
                             $endpointCode
                         ),
-                        'backoff_multiplier' => $this->endpointConfiguration
+                        'backoff_multiplier' => $this->apiConfiguration
                             ->getEndpointRetryBackoffMultiplier(
                                 $apiCode,
                                 $websiteCode,
                                 $endpointCode
                             ),
-                        'http_codes' => $this->endpointConfiguration->getEndpointRetryHttpCodes(
+                        'http_codes' => $this->apiConfiguration->getEndpointRetryHttpCodes(
                             $apiCode,
                             $websiteCode,
                             $endpointCode
                         ),
                     ],
-                    'request_builder' => $this->endpointConfiguration->getEndpointRequestBuilder(
+                    'request_builder' => $this->apiConfiguration->getEndpointRequestBuilder(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'request_validator' => $this->endpointConfiguration->getEndpointRequestValidator(
+                    'request_validator' => $this->apiConfiguration->getEndpointRequestValidator(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'response_handler' => $this->endpointConfiguration->getEndpointResponseHandler(
+                    'response_handler' => $this->apiConfiguration->getEndpointResponseHandler(
                         $apiCode,
                         $websiteCode,
                         $endpointCode
                     ),
-                    'response_validator' => $this->endpointConfiguration->getEndpointResponseValidator(
+                    'response_validator' => $this->apiConfiguration->getEndpointResponseValidator(
                         $apiCode,
                         $websiteCode,
                         $endpointCode

@@ -19,17 +19,6 @@
             <argument name="reader" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\Reader</argument>
         </arguments>
     </type>
-    <preference for="MageStack\ApiIntegration\Api\ApiConfigReaderInterface" type="MageStack\ApiIntegration\Model\ApiIntegrationConfig\ApiConfigReader"/>
-    <preference for="MageStack\ApiIntegration\Api\ApiResilienceConfigReaderInterface" type="MageStack\ApiIntegration\Model\ApiIntegrationConfig\ApiConfigReader"/>
-    <preference for="MageStack\ApiIntegration\Api\ApiResilienceConfigCacheInterface" type="MageStack\ApiIntegration\Model\Cache\ApiConfigurationCache"/>
-    <preference for="MageStack\ApiIntegration\Api\ResilienceStateStorageInterface" type="MageStack\ApiIntegration\Model\Cache\Resilience\StateStorage"/>
-    <preference for="MageStack\ApiIntegration\Api\EndpointConfigurationResolverInterface" type="MageStack\ApiIntegration\Model\ApiIntegrationConfig\EndpointConfigurationResolver"/>
-    <preference for="MageStack\ApiIntegration\Api\ApiConfigurationCacheInterface" type="MageStack\ApiIntegration\Model\Cache\ApiConfigurationCache"/>
-    <preference for="MageStack\ApiIntegration\Api\EndpointConfigurationCacheInterface" type="MageStack\ApiIntegration\Model\Cache\EndpointConfigurationCache"/>
-    <preference for="MageStack\ApiIntegration\Api\ApiComponentResolverInterface" type="MageStack\ApiIntegration\Model\Api\ApiComponentResolver"/>
-    <preference for="MageStack\ApiIntegration\Api\ApiConfigurationInterface" type="MageStack\ApiIntegration\Model\ApiConfigService"/>
-    <preference for="MageStack\ApiIntegration\Api\ApiResilienceConfigInterface" type="MageStack\ApiIntegration\Model\ApiConfigService"/>
-    <preference for="MageStack\ApiIntegration\Api\EndpointConfigurationInterface" type="MageStack\ApiIntegration\Model\ApiConfigService"/>
     <type name="Magento\Framework\Console\CommandListInterface">
         <arguments>
             <argument name="commands" xsi:type="array">

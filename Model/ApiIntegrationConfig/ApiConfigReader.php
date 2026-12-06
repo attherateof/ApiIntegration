@@ -14,8 +14,6 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\ApiIntegrationConfig;
 
-use MageStack\ApiIntegration\Api\ApiConfigReaderInterface;
-use MageStack\ApiIntegration\Api\ApiResilienceConfigReaderInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Store\Model\ScopeInterface;
@@ -25,7 +23,7 @@ use MageStack\ApiIntegration\Model\AdminConfig\Dynamic\Source\Environments;
 /**
  * Reads API integration settings.
  */
-class ApiConfigReader implements ApiConfigReaderInterface, ApiResilienceConfigReaderInterface
+class ApiConfigReader
 {
     /**
      * Runtime configuration cache.

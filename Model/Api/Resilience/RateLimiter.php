@@ -13,7 +13,8 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Api\Resilience;
 
-use MageStack\ApiIntegration\Api\ResilienceStateStorageInterface;
+use MageStack\ApiIntegration\Model\Cache\Resilience\StateStorage;
+use MageStack\ApiIntegration\Model\ApiConfigService;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use Psr\Log\LoggerInterface;
@@ -33,12 +34,13 @@ class RateLimiter
     /**
      * Create a rate limiter with state storage, a clock, and a logger.
      *
-     * @param ResilienceStateStorageInterface $storage
+     * @param StateStorage $storage
      * @param DateTime $dateTime
      * @param LoggerInterface $logger
      */
     public function __construct(
-        private readonly ResilienceStateStorageInterface $storage,
+        private readonly StateStorage $storage,
+        private readonly ApiConfigService $apiConfiguration,
         private readonly DateTime $dateTime,
         private readonly LoggerInterface $logger
     ) {}
@@ -48,9 +50,6 @@ class RateLimiter
      *
      * @param string           $apiCode
      * @param string           $websiteCode
-     * @param bool             $enabled
-     * @param int              $requestLimit
-     * @param int              $periodSeconds
      *
      * @return void
      *
@@ -58,12 +57,9 @@ class RateLimiter
      */
     public function acquire(
         string $apiCode,
-        string $websiteCode,
-        bool $enabled,
-        int $requestLimit,
-        int $periodSeconds
+        string $websiteCode
     ): void {
-        if (!$enabled) {
+        if (!$this->apiConfiguration->getRateLimitEnabled($apiCode, $websiteCode)) {
             return;
         }
 
@@ -83,6 +79,7 @@ class RateLimiter
             );
         }
 
+        $periodSeconds = $this->apiConfiguration->getRateLimitPeriodSeconds($apiCode, $websiteCode);
         $period = max(1, $periodSeconds);
         $window = intdiv($now, $period);
 
@@ -91,6 +88,7 @@ class RateLimiter
             $period
         );
 
+        $requestLimit = $this->apiConfiguration->getRateLimitRequests($apiCode, $websiteCode);
         if ($count <= $requestLimit) {
             return;
         }
@@ -121,24 +119,23 @@ class RateLimiter
     /**
      * Stop sending requests for the time the server asked for (for example Retry-After on a 429).
      *
-     * @param string           $apiCode
-     * @param string           $websiteCode
-     * @param int              $seconds
-     * @param bool             $enabled
-     * @param int              $maxBlockSeconds
-     *
+     * @param string $apiCode
+     * @param string $websiteCode
+     * @param int $seconds
+     * 
      * @return void
      */
     public function blockFor(
         string $apiCode,
         string $websiteCode,
-        int $seconds,
-        bool $enabled,
-        int $maxBlockSeconds
+        int $seconds
     ): void {
-        if (!$enabled || $seconds <= 0) {
+
+        if (!$this->apiConfiguration->getRateLimitEnabled($apiCode, $websiteCode) || $seconds <= 0) {
             return;
         }
+
+        $maxBlockSeconds = $this->apiConfiguration->getRateLimitMaxBlockSeconds($apiCode, $websiteCode);
 
         $seconds = min($seconds, $maxBlockSeconds);
 

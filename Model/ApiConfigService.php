@@ -13,32 +13,24 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model;
 
-use MageStack\ApiIntegration\Api\ApiComponentResolverInterface;
-use MageStack\ApiIntegration\Api\ApiConfigurationCacheInterface;
-use MageStack\ApiIntegration\Api\ApiConfigurationInterface;
-use MageStack\ApiIntegration\Api\ApiResilienceConfigCacheInterface;
-use MageStack\ApiIntegration\Api\ApiResilienceConfigInterface;
-use MageStack\ApiIntegration\Api\EndpointConfigurationCacheInterface;
-use MageStack\ApiIntegration\Api\EndpointConfigurationInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\AuthControllerInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\RequestBuilderInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\RequestValidatorInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\ResponseHandlerInterface;
 use MageStack\ApiIntegration\Api\Api\Pool\ResponseValidatorInterface;
+use MageStack\ApiIntegration\Model\Api\ApiComponentResolver;
+use MageStack\ApiIntegration\Model\Cache\ApiConfigurationCache;
+use MageStack\ApiIntegration\Model\Cache\EndpointConfigurationCache;
 
 /**
  * Provides a single entry point for API and endpoint configuration.
  */
-class ApiConfigService implements
-    ApiConfigurationInterface,
-    ApiResilienceConfigInterface,
-    EndpointConfigurationInterface
+class ApiConfigService
 {
     public function __construct(
-        private readonly ApiConfigurationCacheInterface $apiConfigurationCache,
-        private readonly ApiResilienceConfigCacheInterface $apiResilienceConfigCache,
-        private readonly EndpointConfigurationCacheInterface $endpointConfigurationCache,
-        private readonly ApiComponentResolverInterface $apiComponentResolver
+        private readonly ApiConfigurationCache $apiConfigurationCache,
+        private readonly EndpointConfigurationCache $endpointConfigurationCache,
+        private readonly ApiComponentResolver $apiComponentResolver
     ) {
     }
 
@@ -94,145 +86,106 @@ class ApiConfigService implements
         return $this->apiConfigurationCache->getAuthPrefix($apiCode, $websiteCode);
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getIdempotencyEnabled(
         string $apiCode,
         string $websiteCode,
         string $endpointCode
     ): ?bool {
-        return $this->apiResilienceConfigCache->getIdempotencyEnabled(
+        return $this->apiConfigurationCache->getIdempotencyEnabled(
             $apiCode,
             $websiteCode,
             $endpointCode
         );
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getIdempotencyHeader(
         string $apiCode,
         string $websiteCode,
         string $endpointCode
     ): ?string {
-        return $this->apiResilienceConfigCache->getIdempotencyHeader(
+        return $this->apiConfigurationCache->getIdempotencyHeader(
             $apiCode,
             $websiteCode,
             $endpointCode
         );
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getIdempotencyMethods(
         string $apiCode,
         string $websiteCode,
         string $endpointCode
     ): ?array {
-        return $this->apiResilienceConfigCache->getIdempotencyMethods(
+        return $this->apiConfigurationCache->getIdempotencyMethods(
             $apiCode,
             $websiteCode,
             $endpointCode
         );
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getCircuitBreakerEnabled(string $apiCode, string $websiteCode): ?bool
     {
-        return $this->apiResilienceConfigCache->getCircuitBreakerEnabled($apiCode, $websiteCode);
+        return $this->apiConfigurationCache->getCircuitBreakerEnabled($apiCode, $websiteCode);
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getCircuitBreakerFailureThreshold(string $apiCode, string $websiteCode): ?int
     {
-        return $this->apiResilienceConfigCache->getCircuitBreakerFailureThreshold(
+        return $this->apiConfigurationCache->getCircuitBreakerFailureThreshold(
             $apiCode,
             $websiteCode
         );
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getCircuitBreakerFailureWindowSeconds(
         string $apiCode,
         string $websiteCode
     ): ?int {
-        return $this->apiResilienceConfigCache->getCircuitBreakerFailureWindowSeconds(
+        return $this->apiConfigurationCache->getCircuitBreakerFailureWindowSeconds(
             $apiCode,
             $websiteCode
         );
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getCircuitBreakerOpenSeconds(string $apiCode, string $websiteCode): ?int
     {
-        return $this->apiResilienceConfigCache->getCircuitBreakerOpenSeconds($apiCode, $websiteCode);
+        return $this->apiConfigurationCache->getCircuitBreakerOpenSeconds($apiCode, $websiteCode);
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getCircuitBreakerFailureStatusFrom(
         string $apiCode,
         string $websiteCode
     ): ?int {
-        return $this->apiResilienceConfigCache->getCircuitBreakerFailureStatusFrom(
+        return $this->apiConfigurationCache->getCircuitBreakerFailureStatusFrom(
             $apiCode,
             $websiteCode
         );
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getRateLimitEnabled(string $apiCode, string $websiteCode): ?bool
     {
-        return $this->apiResilienceConfigCache->getRateLimitEnabled($apiCode, $websiteCode);
+        return $this->apiConfigurationCache->getRateLimitEnabled($apiCode, $websiteCode);
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getRateLimitRequests(string $apiCode, string $websiteCode): ?int
     {
-        return $this->apiResilienceConfigCache->getRateLimitRequests($apiCode, $websiteCode);
+        return $this->apiConfigurationCache->getRateLimitRequests($apiCode, $websiteCode);
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getRateLimitPeriodSeconds(string $apiCode, string $websiteCode): ?int
     {
-        return $this->apiResilienceConfigCache->getRateLimitPeriodSeconds($apiCode, $websiteCode);
+        return $this->apiConfigurationCache->getRateLimitPeriodSeconds($apiCode, $websiteCode);
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getRateLimitHonorRetryAfter(string $apiCode, string $websiteCode): ?bool
     {
-        return $this->apiResilienceConfigCache->getRateLimitHonorRetryAfter(
+        return $this->apiConfigurationCache->getRateLimitHonorRetryAfter(
             $apiCode,
             $websiteCode
         );
     }
 
-    /**
-     * @inheritDoc
-     */
     public function getRateLimitMaxBlockSeconds(string $apiCode, string $websiteCode): ?int
     {
-        return $this->apiResilienceConfigCache->getRateLimitMaxBlockSeconds(
+        return $this->apiConfigurationCache->getRateLimitMaxBlockSeconds(
             $apiCode,
             $websiteCode
         );
