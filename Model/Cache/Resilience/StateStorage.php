@@ -1,47 +1,29 @@
 <?php
 
-/**
- * MageStack
- *
- * @category MageStack
- * @package  MageStack_ApiIntegration
- * @author   Amit Biswas
- * @license  MIT
- */
-
 declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Cache\Resilience;
 
 use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
+use Magento\Framework\Lock\LockManagerInterface;
 use Magento\Framework\Serialize\SerializerInterface;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 
-/**
- * Keeps resilience state in the Magento cache; counters are not atomic;
- *
- * Class CacheStateStorage
- *
- * Counters can under-count when requests run concurrently. Replace this
- * implementation through a di.xml preference (for example with one that uses
- * Redis INCR) when strict rate limits are required.
- *
- * @namespace MageStack\ApiIntegration\Model\Api\Resilience
- */
 class StateStorage
 {
     private const ID_PREFIX = 'MAGESTACK_API_RESILIENCE_';
     private const CACHE_TAG = 'MAGESTACK_API_RESILIENCE';
+    private const LOCK_PREFIX = 'magestack_resilience_';
+    private const LOCK_TIMEOUT = 10;
 
     public function __construct(
         private readonly ApiIntegration $cache,
         private readonly SerializerInterface $serializer,
+        private readonly LockManagerInterface $lockManager,
         private readonly LoggerInterface $logger
     ) {}
 
-    /**
-     * @inheritdoc
-     */
     public function get(string $key): ?array
     {
         $raw = $this->cache->load($this->resolveId($key));
@@ -52,12 +34,12 @@ class StateStorage
 
         try {
             $value = $this->serializer->unserialize($raw);
-        } catch (\InvalidArgumentException $e) {
+        } catch (\InvalidArgumentException $exception) {
             $this->logger->warning(
-                '[MageStack][ApiIntegration][Resilience] Discarding unreadable state entry',
+                '[MageStack][ApiIntegration][Resilience] Invalid state entry',
                 [
-                    'error_message' => $e->getMessage(),
-                    'stack_trace'   => $e->getTraceAsString(),
+                    'key' => hash('sha256', $key),
+                    'exception' => $exception->getMessage(),
                 ]
             );
 
@@ -67,11 +49,11 @@ class StateStorage
         return is_array($value) ? $value : null;
     }
 
-    /**
-     * @inheritdoc
-     */
-    public function set(string $key, array $value, int $ttlSeconds): void
-    {
+    public function set(
+        string $key,
+        array $value,
+        int $ttlSeconds
+    ): void {
         $this->cache->save(
             $this->serializer->serialize($value),
             $this->resolveId($key),
@@ -80,33 +62,54 @@ class StateStorage
         );
     }
 
-    /**
-     * @inheritdoc
-     */
     public function delete(string $key): void
     {
         $this->cache->remove($this->resolveId($key));
     }
 
-    /**
-     * @inheritdoc
-     */
-    public function increment(string $key, int $ttlSeconds): int
-    {
-        $count = (int)($this->get($key)['count'] ?? 0) + 1;
+    public function increment(
+        string $key,
+        int $ttlSeconds
+    ): int {
+        return $this->synchronized(
+            $key,
+            function () use ($key, $ttlSeconds): int {
+                $count = (int) ($this->get($key)['count'] ?? 0);
+                $count++;
 
-        $this->set($key, ['count' => $count], $ttlSeconds);
+                $this->set(
+                    $key,
+                    ['count' => $count],
+                    $ttlSeconds
+                );
 
-        return $count;
+                return $count;
+            }
+        );
     }
 
-    /**
-     * Build a cache id; Magento cache ids only allow letters, digits and underscores.
-     *
-     * @param string $key
-     *
-     * @return string
-     */
+    public function synchronized(
+        string $key,
+        callable $callback
+    ): mixed {
+        $lockName = self::LOCK_PREFIX . hash('sha256', $key);
+
+        if (!$this->lockManager->lock(
+            $lockName,
+            self::LOCK_TIMEOUT
+        )) {
+            throw new RuntimeException(
+                'Unable to acquire MageStack resilience lock.'
+            );
+        }
+
+        try {
+            return $callback();
+        } finally {
+            $this->lockManager->unlock($lockName);
+        }
+    }
+
     private function resolveId(string $key): string
     {
         return self::ID_PREFIX . hash('sha1', $key);

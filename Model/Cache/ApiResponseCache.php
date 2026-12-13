@@ -16,6 +16,7 @@ namespace MageStack\ApiIntegration\Model\Cache;
 
 use Magento\Framework\Serialize\SerializerInterface;
 use MageStack\ApiIntegration\Model\ApiConfigService;
+use MageStack\ApiIntegration\Api\ApiRequestInterface;
 use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
 
 /**
@@ -38,30 +39,35 @@ class ApiResponseCache
     /**
      * Returns a cache key, or null when the call must not be cached.
      * Only idempotent GET calls are cached.
-     *
-     * @param array<string, mixed> $request
      */
     public function resolveKey(
-        string $apiCode,
-        string $websiteCode,
-        string $endpointCode,
-        string $method,
-        array $request
+        ApiRequestInterface $apiRequest,
+        string $method
     ): ?string {
 
-        if (!$this->endpointConfiguration->isEndpointCacheEnabled($apiCode, $websiteCode, $endpointCode)) {
+        if (!$this->endpointConfiguration->isEndpointCacheEnabled(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        )) {
             return null;
         }
 
-        $prefix = $this->endpointConfiguration->getEndpointCacheKeyPrefix($apiCode, $websiteCode, $endpointCode);
+        $prefix = $this->endpointConfiguration->getEndpointCacheKeyPrefix(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        );
 
         return $prefix . hash('sha256', $this->serializer->serialize([
-            $apiCode,
-            $websiteCode,
-            $endpointCode,
-            $request['header'] ?? [],
-            $request['body'] ?? [],
-            $request['query'] ?? []
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode(),
+            $apiRequest->getHeaders(),
+            $apiRequest->getBody(),
+            $apiRequest->getQuery(),
+            $apiRequest->getUriParams(),
+            $method
         ]));
     }
 
@@ -91,11 +97,13 @@ class ApiResponseCache
     public function save(
         string $cacheKey,
         array $response,
-        string $apiCode,
-        string $websiteCode,
-        string $endpointCode
+        ApiRequestInterface $apiRequest
     ): void {
-        $ttl = $this->endpointConfiguration->getEndpointCacheTtl($apiCode, $websiteCode, $endpointCode);
+        $ttl = $this->endpointConfiguration->getEndpointCacheTtl(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        );
 
         $this->cache->save($this->serializer->serialize($response), $cacheKey, [self::CACHE_TAG], $ttl);
     }

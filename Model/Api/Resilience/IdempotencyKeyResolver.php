@@ -15,6 +15,7 @@ namespace MageStack\ApiIntegration\Model\Api\Resilience;
 
 use Magento\Framework\Exception\LocalizedException;
 use MageStack\ApiIntegration\Model\Api\CallIdGenerator;
+use MageStack\ApiIntegration\Api\ApiRequestInterface;
 
 /**
  * Creates idempotency keys and carries them inside the request context;
@@ -41,9 +42,11 @@ class IdempotencyKeyResolver
      * @throws LocalizedException
      * @throws \Exception
      */
-    public function resolve(array $context): string
+    public function resolve(ApiRequestInterface $apiRequest): string
     {
-        $existing = $context[self::CONTEXT_KEY] ?? null;
+        $headers = $apiRequest->getHeaders();
+
+        $existing = $headers[self::CONTEXT_KEY] ?? null;
 
         if ($existing === null || $existing === '') {
             return $this->callIdGenerator->generate();
@@ -61,17 +64,14 @@ class IdempotencyKeyResolver
 
     /**
      * Store the key in the context so queued retries reuse it.
-     *
-     * @param array<string, mixed> $context
-     * @param string               $key
-     *
-     * @return array<string, mixed>
      */
-    public function attach(array $context, string $key): array
+    public function attach(ApiRequestInterface $apiRequest, string $key): void
     {
-        $context[self::CONTEXT_KEY] = $key;
+        $headers = $apiRequest->getHeaders();
 
-        return $context;
+        $headers[self::CONTEXT_KEY] = $key;
+
+        $apiRequest->setHeaders($headers);
     }
 
     /**

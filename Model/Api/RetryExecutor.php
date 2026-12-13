@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Model\Api;
 
 use MageStack\ApiIntegration\Model\ApiConfigService;
+use MageStack\ApiIntegration\Api\ApiRequestInterface;
 
 /**
  * Boilerplate for running an HTTP operation with a retry policy;
@@ -30,32 +31,44 @@ class RetryExecutor
     ) {}
 
     public function execute(
-        array $context,
-        string $apiCode,
-        string $websiteCode,
-        string $endpointCode,
-        int $responseStatusCode,
+        ApiRequestInterface $apiRequest,
         int $attempt
     ): void {
-        if ($this->endpointConfiguration->isEndpointRetryEnabled($apiCode, $websiteCode, $endpointCode)) {
+        if ($this->endpointConfiguration->isEndpointRetryEnabled(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        )) {
             // log
             return;
         }
 
-        $maxAttempt = $this->endpointConfiguration->getEndpointRetryMaxAttempts($apiCode, $websiteCode, $endpointCode);
+        $maxAttempt = $this->endpointConfiguration->getEndpointRetryMaxAttempts(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        );
         if ($maxAttempt <= $attempt) {
             // log
             return;
         }
 
-        $eligibleRetryHttpCodes = $this->endpointConfiguration->getEndpointRetryHttpCodes($apiCode, $websiteCode, $endpointCode);
+        $eligibleRetryHttpCodes = $this->endpointConfiguration->getEndpointRetryHttpCodes(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        );
 
         if (!in_array($responseStatusCode, $eligibleRetryHttpCodes, true)) {
 
             return;
         }
 
-        $backOffMultiplier = $this->endpointConfiguration->getEndpointRetryBackoffMultiplier($apiCode, $websiteCode, $endpointCode);
+        $backOffMultiplier = $this->endpointConfiguration->getEndpointRetryBackoffMultiplier(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        );
 
         // serialize context array to json string
 

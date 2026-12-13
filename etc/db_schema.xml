@@ -1,0 +1,100 @@
+
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+
+    <table name="magestack_api_retry"
+           resource="default"
+           engine="innodb"
+           comment="MageStack API Request">
+
+        <column xsi:type="int"
+                name="entity_id"
+                unsigned="true"
+                nullable="false"
+                identity="true"
+                comment="Entity ID"/>
+
+        <column xsi:type="varchar"
+                name="api_code"
+                length="255"
+                nullable="false"
+                comment="API Code"/>
+
+        <column xsi:type="varchar"
+                name="website_code"
+                length="255"
+                nullable="false"
+                comment="Website Code"/>
+
+        <column xsi:type="varchar"
+                name="endpoint_code"
+                length="255"
+                nullable="false"
+                comment="Endpoint Code"/>
+
+        <column xsi:type="text"
+                name="headers"
+                nullable="true"
+                comment="Request Headers"/>
+
+        <column xsi:type="text"
+                name="body"
+                nullable="true"
+                comment="Request Body"/>
+
+        <column xsi:type="text"
+                name="query"
+                nullable="true"
+                comment="Query Parameters"/>
+
+        <column xsi:type="text"
+                name="uri_params"
+                nullable="true"
+                comment="URI Parameters"/>
+
+        <column xsi:type="smallint"
+                name="attempt"
+                unsigned="true"
+                nullable="false"
+                default="0"
+                comment="Attempt Count"/>
+
+        <column xsi:type="smallint"
+                name="apply_auth"
+                unsigned="true"
+                nullable="false"
+                default="1"
+                comment="Apply Authentication"/>
+
+        <column xsi:type="timestamp"
+                name="created_at"
+                nullable="false"
+                default="CURRENT_TIMESTAMP"
+                comment="Created At"/>
+
+        <column xsi:type="timestamp"
+                name="updated_at"
+                nullable="false"
+                default="CURRENT_TIMESTAMP"
+                on_update="true"
+                comment="Updated At"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="entity_id"/>
+        </constraint>
+
+        <index referenceId="MAGSTACK_API_REQUEST_API_CODE" indexType="btree">
+            <column name="api_code"/>
+        </index>
+
+        <index referenceId="MAGSTACK_API_REQUEST_WEBSITE_CODE" indexType="btree">
+            <column name="website_code"/>
+        </index>
+
+        <index referenceId="MAGSTACK_API_REQUEST_ENDPOINT_CODE" indexType="btree">
+            <column name="endpoint_code"/>
+        </index>
+
+    </table>
+</schema>

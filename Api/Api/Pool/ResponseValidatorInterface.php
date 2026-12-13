@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Api\Api\Pool;
 
+use MageStack\ApiIntegration\Api\ApiRequestInterface;
+
 interface ResponseValidatorInterface
 {
     /**
@@ -12,5 +14,5 @@ interface ResponseValidatorInterface
      * @param array<int|string, mixed> $response
      * @return bool
      */
-    public function validate(array $response): bool;
+    public function validate(ApiRequestInterface $apiRequest, array $response): bool;
 }

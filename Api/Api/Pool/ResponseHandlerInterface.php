@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Api\Api\Pool;
 
+use MageStack\ApiIntegration\Api\ApiRequestInterface;
+
 interface ResponseHandlerInterface
 {
     /**
@@ -13,9 +15,7 @@ interface ResponseHandlerInterface
      * @return array<int|string, mixed>
      */
     public function handle(
-        array $response,
-        string $apiCode,
-        string $websiteCode,
-        string $endpointCode
+        ApiRequestInterface $apiRequest,
+        array $response
     ): array;
 }

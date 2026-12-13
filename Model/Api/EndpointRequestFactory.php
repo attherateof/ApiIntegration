@@ -6,6 +6,7 @@ namespace MageStack\ApiIntegration\Model\Api;
 
 use MageStack\ApiIntegration\Model\Api\Resilience\IdempotencyKeyResolver;
 use MageStack\ApiIntegration\Model\ApiConfigService;
+use MageStack\ApiIntegration\Api\ApiRequestInterface;
 
 /**
  * Creates a validated request without injecting credentials.
@@ -18,97 +19,48 @@ class EndpointRequestFactory
     ) {}
 
 
-    public function create(
-        string $apiCode,
-        string $websiteCode,
-        string $endpointCode,
-        string $method,
-        array $context
-    ): array {
-
+    public function create(ApiRequestInterface $apiRequest, string $method): void
+    {
         $idempotencyEnabled = $this->apiConfiguration->getIdempotencyEnabled(
-            $apiCode,
-            $websiteCode,
-            $endpointCode
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
         );
 
         $idempotencyMethods = $this->apiConfiguration->getIdempotencyMethods(
-            $apiCode,
-            $websiteCode,
-            $endpointCode
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
         );
 
         if (
             $idempotencyEnabled
             && in_array(strtoupper(trim($method)), $idempotencyMethods, true)
         ) {
-            $context = $this->idempotencyKeyResolver->attach(
-                $context,
-                $this->idempotencyKeyResolver->resolve($context)
+            $this->idempotencyKeyResolver->attach(
+                $apiRequest,
+                $this->idempotencyKeyResolver->resolve($apiRequest)
             );
         }
 
         // Never pass the internal idempotency context field to a request builder.
-        $builderContext = $this->idempotencyKeyResolver->detach($context);
+        // $builderContext = $this->idempotencyKeyResolver->detach($context);
 
-        $this->apiConfiguration
-            ->getEndpointRequestValidator($apiCode, $websiteCode, $endpointCode)
-            ?->validate($builderContext);
+        $this->apiConfiguration->getEndpointRequestValidator(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        )?->validate($apiRequest);
 
-        $builder = $this->apiConfiguration->getEndpointRequestBuilder(
-            $apiCode,
-            $websiteCode,
-            $endpointCode
-        );
+        $this->apiConfiguration->getEndpointRequestBuilder(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        )?->build($apiRequest);
 
-        $request = $builder !== null
-            ? $builder->build($builderContext, $apiCode, $websiteCode, $endpointCode)
-            : $builderContext;
+        // $request = $builder !== null
+        //     ? $builder->build($apiRequest) : $apiRequest;
 
-        return ['request' => $request, 'context' => $context];
-    }
-
-    /**
-     * Adds the idempotency header only if the request does not already contain it.
-     *
-     * @param array<string, mixed> $request
-     * @param array<string, mixed> $context
-     * @return array<string, mixed>
-     */
-    public function addIdempotencyHeader(
-        string $apiCode,
-        string $websiteCode,
-        string $endpointCode,
-        array $request,
-        array $context,
-    ): array {
-        $key = $context[IdempotencyKeyResolver::CONTEXT_KEY] ?? null;
-
-        $isIdemPotencyEnabled = $this->apiConfiguration->getIdempotencyEnabled(
-            $apiCode,
-            $websiteCode,
-            $endpointCode
-        );
-
-        if (!$isIdemPotencyEnabled || !is_string($key) || $key === '') {
-            return $request;
-        }
-
-        $headers = (array)($request['header'] ?? []);
-
-        $headerName = $this->apiConfiguration->getIdempotencyHeader(
-            $apiCode,
-            $websiteCode,
-            $endpointCode
-        );
-
-        if (array_key_exists(strtolower($headerName), array_change_key_case($headers))) {
-            return $request;
-        }
-
-        $headers[$headerName] = $key;
-        $request['header'] = $headers;
-
-        return $request;
+        // return $apiRequest;
     }
 }

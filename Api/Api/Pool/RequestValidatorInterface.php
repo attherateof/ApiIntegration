@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Api\Api\Pool;
 
+use MageStack\ApiIntegration\Api\ApiRequestInterface;
+
 interface RequestValidatorInterface
 {
     /**
      * Validate the request arguments.
-     *
-     * @param array $request
-     * 
      */
-    public function validate(array $request): array;
+    public function validate(ApiRequestInterface $apiRequest): array;
 }

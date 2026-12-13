@@ -13,7 +13,8 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Model;
 
 use Magento\Framework\Exception\LocalizedException;
-use MageStack\ApiIntegration\Model\ApiConfigService;
+use MageStack\ApiIntegration\Api\ApiRequestInterface;
+use MageStack\ApiIntegration\Api\ApiServiceInterface;
 use MageStack\ApiIntegration\Model\Cache\ApiResponseCache;
 use MageStack\ApiIntegration\Model\Api\EndpointRequestFactory;
 use MageStack\ApiIntegration\Model\Api\EndpointDispatcher;
@@ -25,7 +26,7 @@ use Psr\Log\LoggerInterface;
  * Pipeline: validate enabled state -> prepare request -> cache lookup ->
  * dispatch -> validate response -> cache response -> handle response.
  */
-class ApiService
+class ApiService implements ApiServiceInterface
 {
     public function __construct(
         private readonly ApiConfigService $apiConfiguration,
@@ -36,132 +37,114 @@ class ApiService
     ) {}
 
     /**
-     * @param array<string, mixed> $context
+     * Execute a configured API endpoint.
+     *
      * @throws \Throwable
      */
-    public function execute(
-        string $apiCode,
-        string $websiteCode,
-        string $endpointCode,
-        array $context = [],
-        int $attempt = 0,
-        bool $applyAuth = true
-    ): mixed {
-        $this->assertEnabled(
-            $apiCode,
-            $websiteCode,
-            $endpointCode
+    public function execute(ApiRequestInterface $apiRequest): mixed
+    {
+        $this->assertEnabled($apiRequest);
+
+        $method = strtoupper(
+            $this->apiConfiguration->getEndpointMethod(
+                $apiRequest->getApiCode(),
+                $apiRequest->getWebsiteCode(),
+                $apiRequest->getEndpointCode()
+            )
         );
 
-        $method = strtoupper($this->apiConfiguration->getEndpointMethod(
-            $apiCode,
-            $websiteCode,
-            $endpointCode
-        ));
-
-        $prepared = $this->requestFactory->create(
-            $apiCode,
-            $websiteCode,
-            $endpointCode,
-            $method,
-            $context
-        );
-
-        $request = $prepared['request'];
-        $context = $prepared['context'];
+        $this->requestFactory->create($apiRequest, $method);
 
         // Do not serve cached responses for queued retries.
-        $cacheKey = $attempt === 0
+        $cacheKey = $apiRequest->getAttempt() === 0
             ? $this->responseCache->resolveKey(
-                $apiCode,
-                $websiteCode,
-                $endpointCode,
-                $method,
-                $request
-            )
-            : null;
+                $apiRequest,
+                $method
+            ) : null;
 
-        $response = $cacheKey !== null ? $this->responseCache->load($cacheKey) : null;
+        $response = $cacheKey !== null
+            ? $this->responseCache->load($cacheKey)
+            : null;
 
         if ($response !== null) {
             $this->logger->info(
                 '[MageStack][ApiIntegration][Cache] Serving API response from cache',
                 [
-                    'api_code' => $apiCode,
-                    'website_code' => $websiteCode,
-                    'endpoint_code' => $endpointCode,
+                    'api_code' => $apiRequest->getApiCode(),
+                    'website_code' => $apiRequest->getWebsiteCode(),
+                    'endpoint_code' => $apiRequest->getEndpointCode(),
                 ]
             );
         } else {
             $response = $this->dispatcher->dispatch(
-                $apiCode,
-                $websiteCode,
-                $endpointCode,
-                $method,
-                $request,
-                $context,
-                $attempt,
-                $applyAuth
+                $apiRequest,
+                $method
             );
 
             $this->apiConfiguration
-                ->getEndpointResponseValidator($apiCode, $websiteCode, $endpointCode)
-                ?->validate($response);
+                ->getEndpointResponseValidator(
+                    $apiRequest->getApiCode(),
+                    $apiRequest->getWebsiteCode(),
+                    $apiRequest->getEndpointCode()
+                )
+                ?->validate($apiRequest, $response);
 
             if ($cacheKey !== null && $this->isCacheable($response)) {
                 $this->responseCache->save(
                     $cacheKey,
                     $response,
-                    $apiCode,
-                    $websiteCode,
-                    $endpointCode
+                    $apiRequest
                 );
             }
         }
 
-        $handler = $this->apiConfiguration->getEndpointResponseHandler(
-            $apiCode,
-            $websiteCode,
-            $endpointCode
-        );
-
-        return $handler !== null
-            ? $handler->handle($response, $apiCode, $websiteCode, $endpointCode)
-            : $response;
+        return $this->apiConfiguration->getEndpointResponseHandler(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        )?->handle($apiRequest, $response) ?? $response;
     }
 
-    /** @param array<string, mixed> $response */
+    /**
+     * Determine whether an API response can be cached.
+     *
+     * @param array<string, mixed> $response
+     */
     private function isCacheable(array $response): bool
     {
-        $status = (int)($response['status_code'] ?? 0);
+        $status = (int) ($response['status_code'] ?? 0);
+
         return $status >= 200 && $status < 300;
     }
 
-
-    /** @throws LocalizedException */
-    private function assertEnabled(
-        string $apiCode,
-        string $websiteCode,
-        string $endpointCode
-    ): void {
-        if (!$this->apiConfiguration->isEnabled($apiCode, $websiteCode)) {
+    /**
+     * Validate API and endpoint enabled states.
+     *
+     * @throws LocalizedException
+     */
+    private function assertEnabled(ApiRequestInterface $apiRequest): void
+    {
+        if (!$this->apiConfiguration->isEnabled(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode()
+        )) {
             throw new LocalizedException(__(
                 'API "%1" is disabled for website "%2".',
-                $apiCode,
-                $websiteCode
+                $apiRequest->getApiCode(),
+                $apiRequest->getWebsiteCode()
             ));
         }
 
         if (!$this->apiConfiguration->isEndpointEnabled(
-            $apiCode,
-            $websiteCode,
-            $endpointCode
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
         )) {
             throw new LocalizedException(__(
                 'Endpoint "%1" of API "%2" is disabled for website "%3".',
-                $endpointCode,
-                $apiCode,
-                $websiteCode
+                $apiRequest->getApiCode(),
+                $apiRequest->getWebsiteCode(),
+                $apiRequest->getEndpointCode()
             ));
         }
     }

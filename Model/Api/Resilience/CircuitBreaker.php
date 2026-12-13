@@ -17,31 +17,15 @@ use MageStack\ApiIntegration\Model\Cache\Resilience\StateStorage;
 use MageStack\ApiIntegration\Model\ApiConfigService;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Stdlib\DateTime\DateTime;
 use Psr\Log\LoggerInterface;
 
-/**
- * Stops calls to a failing API for a cool-down period, per API and website;
- *
- * Class CircuitBreaker
- *
- * States: closed (normal), open (calls rejected), half_open (probe calls allowed).
- * The default storage is not atomic, so several probes may pass while half open.
- *
- * @namespace MageStack\ApiIntegration\Model\Api\Resilience
- */
 class CircuitBreaker
 {
     private const STATE_CLOSED = 'closed';
     private const STATE_OPEN = 'open';
     private const STATE_HALF_OPEN = 'half_open';
 
-    /**
-     * Create a circuit breaker with state storage, a clock, and a logger.
-     *
-     * @param StateStorage $storage
-     * @param DateTime $dateTime
-     * @param LoggerInterface $logger
-     */
     public function __construct(
         private readonly StateStorage $storage,
         private readonly ApiConfigService $apiConfiguration,
@@ -50,199 +34,255 @@ class CircuitBreaker
     ) {}
 
     /**
-     * Reject the call while the circuit is open.
-     *
-     * @param string $apiCode
-     * @param string $websiteCode
-     * 
-     * @throws LocalizedException
-     * 
-     * @return void
+     * Reject calls while the circuit is open or a probe is in progress.
      */
     public function assertCallPermitted(
         string $apiCode,
         string $websiteCode
     ): void {
-        if (!$this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode)) {
+        if (!$this->apiConfiguration->getCircuitBreakerEnabled(
+            $apiCode,
+            $websiteCode
+        )) {
             return;
         }
 
         $key = $this->resolveKey($apiCode, $websiteCode);
-        $circuit = $this->storage->get($key);
 
-        if (($circuit['state'] ?? self::STATE_CLOSED) !== self::STATE_OPEN) {
-            return;
-        }
+        $this->storage->synchronized(
+            $key,
+            function () use ($key, $apiCode, $websiteCode): void {
+                $circuit = $this->storage->get($key) ?? [];
+                $state = $circuit['state'] ?? self::STATE_CLOSED;
 
-        $openSeconds = $this->apiConfiguration->getCircuitBreakerOpenSeconds($apiCode, $websiteCode);
+                if ($state === self::STATE_CLOSED) {
+                    return;
+                }
 
-        $retryAfter = (int)($circuit['opened_at'] ?? 0)
-            + $openSeconds
-            - $this->dateTime->gmtTimestamp();
+                if ($state === self::STATE_HALF_OPEN) {
+                    throw new LocalizedException(
+                        __(
+                            'Circuit breaker probe already in progress for API "%1" on website "%2".',
+                            $apiCode,
+                            $websiteCode
+                        )
+                    );
+                }
 
-        if ($retryAfter > 0) {
-            throw new LocalizedException(
-                __(
-                    'Circuit is open for API "%1" on website "%2". Retry in %3 seconds.',
-                    $apiCode,
-                    $websiteCode,
-                    $retryAfter
-                )
-            );
-        }
+                $openSeconds = $this->apiConfiguration
+                    ->getCircuitBreakerOpenSeconds(
+                        $apiCode,
+                        $websiteCode
+                    );
 
-        // Cool-down elapsed: allow probe calls through.
-        $circuit['state'] = self::STATE_HALF_OPEN;
-        $failureWindowSeconds = $this->apiConfiguration->getCircuitBreakerFailureWindowSeconds($apiCode, $websiteCode);
-        $this->storage->set($key, $circuit, $this->resolveTtl($openSeconds, $failureWindowSeconds));
+                $retryAfter = (int) ($circuit['opened_at'] ?? 0)
+                    + $openSeconds
+                    - $this->dateTime->gmtTimestamp();
 
-        $this->logger->info(
-            '[MageStack][ApiIntegration][CircuitBreaker] Circuit half-open, probing',
-            [
-                'api_code'     => $apiCode,
-                'website_code' => $websiteCode,
-            ]
+                if ($retryAfter > 0) {
+                    throw new LocalizedException(
+                        __(
+                            'Circuit is open for API "%1" on website "%2". Retry in %3 seconds.',
+                            $apiCode,
+                            $websiteCode,
+                            $retryAfter
+                        )
+                    );
+                }
+
+                // Only the worker that performs this transition
+                // is allowed to execute the probe.
+                $circuit['state'] = self::STATE_HALF_OPEN;
+                $circuit['probe_started_at'] =
+                    $this->dateTime->gmtTimestamp();
+
+                $failureWindowSeconds = $this->apiConfiguration
+                    ->getCircuitBreakerFailureWindowSeconds(
+                        $apiCode,
+                        $websiteCode
+                    );
+
+                $this->storage->set(
+                    $key,
+                    $circuit,
+                    $this->resolveTtl(
+                        $openSeconds,
+                        $failureWindowSeconds
+                    )
+                );
+
+                $this->logger->info(
+                    '[MageStack][ApiIntegration][CircuitBreaker] Circuit half-open',
+                    [
+                        'api_code' => $apiCode,
+                        'website_code' => $websiteCode,
+                    ]
+                );
+            }
         );
     }
 
     /**
-     * Record a successful call; closes a half-open circuit.
-     *
-     * @param string           $apiCode
-     * @param string           $websiteCode
-     *
-     * @return void
+     * Record a successful API call.
      */
     public function recordSuccess(
         string $apiCode,
         string $websiteCode
     ): void {
-        if (!$this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode)) {
+        if (!$this->apiConfiguration->getCircuitBreakerEnabled(
+            $apiCode,
+            $websiteCode
+        )) {
             return;
         }
 
         $key = $this->resolveKey($apiCode, $websiteCode);
-        $circuit = $this->storage->get($key);
 
-        if ($circuit === null) {
-            return;
-        }
+        $this->storage->synchronized(
+            $key,
+            function () use ($key, $apiCode, $websiteCode): void {
+                $circuit = $this->storage->get($key);
 
-        $state = $circuit['state'] ?? self::STATE_CLOSED;
+                if ($circuit === null) {
+                    return;
+                }
 
-        // A slow call that started before the circuit opened must not close it.
-        if ($state === self::STATE_OPEN) {
-            return;
-        }
+                $state = $circuit['state'] ?? self::STATE_CLOSED;
 
-        $this->storage->delete($key);
+                // Do not let an in-flight request close an
+                // already-open circuit.
+                if ($state === self::STATE_OPEN) {
+                    return;
+                }
 
-        if ($state === self::STATE_HALF_OPEN) {
-            $this->logger->info(
-                '[MageStack][ApiIntegration][CircuitBreaker] Circuit closed',
-                [
-                    'api_code'     => $apiCode,
-                    'website_code' => $websiteCode,
-                ]
-            );
-        }
+                $this->storage->delete($key);
+
+                if ($state === self::STATE_HALF_OPEN) {
+                    $this->logger->info(
+                        '[MageStack][ApiIntegration][CircuitBreaker] Circuit closed',
+                        [
+                            'api_code' => $apiCode,
+                            'website_code' => $websiteCode,
+                        ]
+                    );
+                }
+            }
+        );
     }
 
     /**
-     * Record a failed call; opens the circuit when the threshold is reached.
-     *
-     * @param string           $apiCode
-     * @param string           $websiteCode
-     * @param bool             $enabled
-     * @param int              $failureThreshold
-     * @param string           $reason Short description of the failure; must not contain secrets.
-     *
-     * @return void
+     * Record a failed API call.
      */
     public function recordFailure(
         string $apiCode,
         string $websiteCode,
         string $reason
     ): void {
-        if (!$this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode)) {
+        if (!$this->apiConfiguration->getCircuitBreakerEnabled(
+            $apiCode,
+            $websiteCode
+        )) {
             return;
         }
 
         $key = $this->resolveKey($apiCode, $websiteCode);
-        $circuit = $this->storage->get($key) ?? [];
-        $state = $circuit['state'] ?? self::STATE_CLOSED;
 
-        if ($state === self::STATE_OPEN) {
-            return;
-        }
-
-        $openSeconds = $this->apiConfiguration->getCircuitBreakerOpenSeconds($apiCode, $websiteCode);
-        $failureWindowSeconds = $this->apiConfiguration->getCircuitBreakerFailureWindowSeconds($apiCode, $websiteCode);
-        if ($state === self::STATE_HALF_OPEN) {
-            $this->open(
-                $key,
-                $apiCode,
-                $websiteCode,
-                $openSeconds,
-                $failureWindowSeconds,
-                1,
-                $reason
-            );
-
-            return;
-        }
-
-        $now = $this->dateTime->gmtTimestamp();
-        $failures = (int)($circuit['failures'] ?? 0);
-        $windowStartedAt = (int)($circuit['window_started_at'] ?? 0);
-
-        if ($failures === 0 || $now - $windowStartedAt > $failureWindowSeconds) {
-            $failures = 0;
-            $windowStartedAt = $now;
-        }
-
-        $failures++;
-
-        $failureThreshold = $this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode);
-
-        if ($failures >= $failureThreshold) {
-            $this->open(
-                $key,
-                $apiCode,
-                $websiteCode,
-                $openSeconds,
-                $failureWindowSeconds,
-                $failures,
-                $reason
-            );
-
-            return;
-        }
-
-        $this->storage->set(
+        $this->storage->synchronized(
             $key,
-            [
-                'state'             => self::STATE_CLOSED,
-                'failures'          => $failures,
-                'window_started_at' => $windowStartedAt,
-            ],
-            $this->resolveTtl($openSeconds, $failureWindowSeconds)
+            function () use (
+                $key,
+                $apiCode,
+                $websiteCode,
+                $reason
+            ): void {
+                $circuit = $this->storage->get($key) ?? [];
+                $state = $circuit['state'] ?? self::STATE_CLOSED;
+
+                if ($state === self::STATE_OPEN) {
+                    return;
+                }
+
+                $openSeconds = $this->apiConfiguration
+                    ->getCircuitBreakerOpenSeconds(
+                        $apiCode,
+                        $websiteCode
+                    );
+
+                $failureWindowSeconds = $this->apiConfiguration
+                    ->getCircuitBreakerFailureWindowSeconds(
+                        $apiCode,
+                        $websiteCode
+                    );
+
+                // A failed half-open probe immediately reopens
+                // the circuit.
+                if ($state === self::STATE_HALF_OPEN) {
+                    $this->open(
+                        $key,
+                        $apiCode,
+                        $websiteCode,
+                        $openSeconds,
+                        $failureWindowSeconds,
+                        1,
+                        $reason
+                    );
+
+                    return;
+                }
+
+                $now = $this->dateTime->gmtTimestamp();
+
+                $failures = (int) ($circuit['failures'] ?? 0);
+                $windowStartedAt = (int) (
+                    $circuit['window_started_at'] ?? 0
+                );
+
+                if (
+                    $failures === 0
+                    || $now - $windowStartedAt > $failureWindowSeconds
+                ) {
+                    $failures = 0;
+                    $windowStartedAt = $now;
+                }
+
+                $failures++;
+
+                $failureThreshold = $this->apiConfiguration
+                    ->getCircuitBreakerFailureThreshold(
+                        $apiCode,
+                        $websiteCode
+                    );
+
+                if ($failures >= $failureThreshold) {
+                    $this->open(
+                        $key,
+                        $apiCode,
+                        $websiteCode,
+                        $openSeconds,
+                        $failureWindowSeconds,
+                        $failures,
+                        $reason
+                    );
+
+                    return;
+                }
+
+                $this->storage->set(
+                    $key,
+                    [
+                        'state' => self::STATE_CLOSED,
+                        'failures' => $failures,
+                        'window_started_at' => $windowStartedAt,
+                    ],
+                    $this->resolveTtl(
+                        $openSeconds,
+                        $failureWindowSeconds
+                    )
+                );
+            }
         );
     }
 
-    /**
-     * Open the circuit.
-     *
-     * @param string           $key
-     * @param string           $apiCode
-     * @param string           $websiteCode
-     * @param int              $openSeconds
-     * @param int              $failureWindowSeconds
-     * @param int              $failures
-     * @param string           $reason
-     *
-     * @return void
-     */
     private function open(
         string $key,
         string $apiCode,
@@ -255,48 +295,39 @@ class CircuitBreaker
         $this->storage->set(
             $key,
             [
-                'state'     => self::STATE_OPEN,
+                'state' => self::STATE_OPEN,
                 'opened_at' => $this->dateTime->gmtTimestamp(),
-                'failures'  => $failures,
+                'failures' => $failures,
             ],
-            $this->resolveTtl($openSeconds, $failureWindowSeconds)
+            $this->resolveTtl(
+                $openSeconds,
+                $failureWindowSeconds
+            )
         );
 
         $this->logger->warning(
             '[MageStack][ApiIntegration][CircuitBreaker] Circuit opened',
             [
-                'api_code'      => $apiCode,
-                'website_code'  => $websiteCode,
+                'api_code' => $apiCode,
+                'website_code' => $websiteCode,
                 'failure_count' => $failures,
-                'open_seconds'  => $openSeconds,
+                'open_seconds' => $openSeconds,
                 'error_message' => $reason,
             ]
         );
     }
 
-    /**
-     * Build the storage key for an API and website.
-     *
-     * @param string $apiCode
-     * @param string $websiteCode
-     *
-     * @return string
-     */
-    private function resolveKey(string $apiCode, string $websiteCode): string
-    {
+    private function resolveKey(
+        string $apiCode,
+        string $websiteCode
+    ): string {
         return sprintf('circuit:%s:%s', $apiCode, $websiteCode);
     }
 
-    /**
-     * Keep state long enough to cover both the failure window and the open period.
-     *
-     * @param int $openSeconds
-     * @param int $failureWindowSeconds
-     *
-     * @return int
-     */
-    private function resolveTtl(int $openSeconds, int $failureWindowSeconds): int
-    {
+    private function resolveTtl(
+        int $openSeconds,
+        int $failureWindowSeconds
+    ): int {
         return max($openSeconds, $failureWindowSeconds) * 2;
     }
 }
