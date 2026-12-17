@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Model\Cache;
 
 use JsonException;
+use Magento\Framework\Cache\FrontendInterface;
 use Magento\Framework\Exception\LocalizedException;
-use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
 
 /**
- * Stores JSON-encoded configuration values in the API integration cache.
+ * Stores JSON-encoded values in an injected Magento cache frontend.
  */
 class ConfigurationValueCache
 {
     public function __construct(
-        private readonly ApiIntegration $cache
+        private readonly FrontendInterface $cache
     ) {}
 
     /**

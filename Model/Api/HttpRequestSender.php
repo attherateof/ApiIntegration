@@ -17,7 +17,8 @@ class HttpRequestSender
     public function __construct(
         private readonly ApiConfigService $apiConfiguration,
         private readonly HttpClient $httpClient,
-        private readonly AuthApplier $authApplier
+        private readonly AuthApplier $authApplier,
+        private readonly UriParameterResolver $uriParameterResolver
     ) {}
 
     /**
@@ -58,10 +59,10 @@ class HttpRequestSender
             $apiRequest->getEndpointCode()
         );
 
-        // replace uri params in the url
-        // check in the url if any dynamic part exists, pattern for dynamic part is {dynamic}
-        // if yes, then replace all by $apiRequest->getUriParams()
-        // then pass the modified url
+        $url = $this->uriParameterResolver->resolve(
+            $url,
+            $apiRequest->getUriParams()
+        );
 
         return $this->httpClient->send(
             $method,

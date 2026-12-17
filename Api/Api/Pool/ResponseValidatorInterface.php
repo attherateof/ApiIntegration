@@ -12,7 +12,6 @@ interface ResponseValidatorInterface
      * Validate the response payload and return whether it is valid.
      *
      * @param array<int|string, mixed> $response
-     * @return bool
      */
-    public function validate(ApiRequestInterface $apiRequest, array $response): bool;
+    public function validate(ApiRequestInterface $apiRequest, array $response): void;
 }

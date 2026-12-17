@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Copyright (c) MageStack
  *
@@ -49,8 +50,7 @@ class ApiRetryRepository implements ApiRetryRepositoryInterface
         private readonly ApiRetrySearchResultsInterfaceFactory $searchResultsFactory,
         private readonly CollectionProcessorInterface $collectionProcessor,
         private readonly LoggerInterface $logger
-    ) {
-    }
+    ) {}
 
     /**
      * @inheritDoc
@@ -148,5 +148,42 @@ class ApiRetryRepository implements ApiRetryRepositoryInterface
     public function deleteById(int $entityId): bool
     {
         return $this->delete($this->getById($entityId));
+    }
+
+    public function claimForQueue(int $retryId, string $currentTime): bool
+    {
+        return $this->resource->claimForQueue(
+            $retryId,
+            $currentTime
+        );
+    }
+
+
+    public function markConsumed(int $retryId, int $expectedAttempt): bool
+    {
+        return $this->resource->markConsumed(
+            $retryId,
+            $expectedAttempt
+        );
+    }
+
+    public function markMaxAttemptExceeded(int $retryId, int $expectedAttempt): bool
+    {
+        return $this->resource->markMaxAttemptExceeded(
+            $retryId,
+            $expectedAttempt
+        );
+    }
+
+    public function atomicUpdate(
+        ApiRetryInterface $apiRetry,
+        int $retryId,
+        int $expectedAttempt
+    ): bool {
+        return $this->resource->atomicUpdate(
+            $apiRetry->getData(),
+            $retryId,
+            $expectedAttempt
+        );
     }
 }

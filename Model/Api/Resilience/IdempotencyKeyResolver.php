@@ -16,6 +16,7 @@ namespace MageStack\ApiIntegration\Model\Api\Resilience;
 use Magento\Framework\Exception\LocalizedException;
 use MageStack\ApiIntegration\Model\Api\CallIdGenerator;
 use MageStack\ApiIntegration\Api\ApiRequestInterface;
+use MageStack\ApiIntegration\Model\ApiConfigService;
 
 /**
  * Creates idempotency keys and carries them inside the request context;
@@ -29,7 +30,8 @@ class IdempotencyKeyResolver
     public const CONTEXT_KEY = '_idempotency_key';
 
     public function __construct(
-        private readonly CallIdGenerator $callIdGenerator
+        private readonly CallIdGenerator $callIdGenerator,
+        private readonly ApiConfigService $apiConfiguration,
     ) {}
 
     /**
@@ -46,7 +48,14 @@ class IdempotencyKeyResolver
     {
         $headers = $apiRequest->getHeaders();
 
-        $existing = $headers[self::CONTEXT_KEY] ?? null;
+        $idempotencyHeader = $this->apiConfiguration->getIdempotencyHeader(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        ) ?? self::CONTEXT_KEY;
+
+
+        $existing = $headers[$idempotencyHeader] ?? null;
 
         if ($existing === null || $existing === '') {
             return $this->callIdGenerator->generate();
@@ -69,7 +78,13 @@ class IdempotencyKeyResolver
     {
         $headers = $apiRequest->getHeaders();
 
-        $headers[self::CONTEXT_KEY] = $key;
+        $idempotencyHeader = $this->apiConfiguration->getIdempotencyHeader(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        ) ?? self::CONTEXT_KEY;
+
+        $headers[$idempotencyHeader] = $key;
 
         $apiRequest->setHeaders($headers);
     }

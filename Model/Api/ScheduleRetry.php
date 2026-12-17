@@ -31,14 +31,18 @@ class ScheduleRetry
 
     /**
      * Evaluate the response and schedule a retry when eligible.
+     *
+     * An empty response or missing status code is treated as a transport failure.
      */
     public function execute(
         ApiRequestInterface $apiRequest,
-        array $response
+        array $response = []
     ): void {
+        $hasStatusCode = isset($response['status_code']);
         $statusCode = (int) ($response['status_code'] ?? 0);
+        $isTransportFailure = !$hasStatusCode || $statusCode <= 0;
 
-        if ($statusCode >= 200 && $statusCode < 300) {
+        if (!$isTransportFailure && $statusCode >= 200 && $statusCode < 300) {
             $this->retryRecordManager->clearByApiRequest($apiRequest);
             return;
         }
@@ -48,7 +52,7 @@ class ScheduleRetry
             return;
         }
 
-        if (!$this->isRetryEligible($apiRequest, $statusCode)) {
+        if (!$isTransportFailure && !$this->isRetryEligible($apiRequest, $statusCode)) {
             $this->retryRecordManager->clearByApiRequest($apiRequest);
 
             $this->logger->info(
@@ -66,7 +70,12 @@ class ScheduleRetry
                 '[MageStack][ApiIntegration][Retry] Maximum retry attempts reached.',
                 array_merge(
                     $this->getLogContext($apiRequest, $statusCode),
-                    ['attempt' => $apiRequest->getAttempt()]
+                    [
+                        'attempt' => $apiRequest->getAttempt(),
+                        'failure_type' => $isTransportFailure
+                            ? 'transport'
+                            : 'http',
+                    ]
                 )
             );
 
@@ -80,7 +89,7 @@ class ScheduleRetry
             $nextRetryAt
         );
 
-        $this->logger->info(
+        $this->logger->warning(
             '[MageStack][ApiIntegration][Retry] Retry scheduled.',
             array_merge(
                 $this->getLogContext($apiRequest, $statusCode),
@@ -88,6 +97,9 @@ class ScheduleRetry
                     'attempt' => $apiRequest->getAttempt() + 1,
                     'next_retry_at' => $nextRetryAt,
                     'retry_id' => $retryId,
+                    'failure_type' => $isTransportFailure
+                        ? 'transport'
+                        : 'http',
                 ]
             )
         );

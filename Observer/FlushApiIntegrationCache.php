@@ -7,7 +7,9 @@ namespace MageStack\ApiIntegration\Observer;
 use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
-use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
+use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationAuth;
+use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationConfig;
+use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationResponse;
 
 class FlushApiIntegrationCache implements ObserverInterface
 {
@@ -18,6 +20,12 @@ class FlushApiIntegrationCache implements ObserverInterface
 
     public function execute(Observer $observer): void
     {
-        $this->cacheTypeList->cleanType(ApiIntegration::TYPE_IDENTIFIER);
+        foreach ([
+            ApiIntegrationAuth::TYPE_IDENTIFIER,
+            ApiIntegrationConfig::TYPE_IDENTIFIER,
+            ApiIntegrationResponse::TYPE_IDENTIFIER,
+        ] as $cacheType) {
+            $this->cacheTypeList->cleanType($cacheType);
+        }
     }
 }

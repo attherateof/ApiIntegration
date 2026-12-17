@@ -17,17 +17,20 @@ use InvalidArgumentException;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Exception\LocalizedException;
 use MageStack\ApiIntegration\Model\ApiIntegrationConfig\ApiConfigReader;
-use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
+use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationAuth;
+use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationConfig;
 
 /**
  * Caches API configuration values.
  */
 class ApiConfigurationCache
 {
-    private const CACHE_TAG = ApiIntegration::CACHE_TAG . '_CONFIG';
+    private const CONFIG_CACHE_TAG = ApiIntegrationConfig::CACHE_TAG . '_API_CONFIG';
+    private const AUTH_CACHE_TAG = ApiIntegrationAuth::CACHE_TAG . '_AUTH_CONFIG';
 
     public function __construct(
         private readonly ConfigurationValueCache $configurationValueCache,
+        private readonly ConfigurationValueCache $authValueCache,
         private readonly ApiConfigReader $apiConfigReader,
         private readonly EncryptorInterface $encryptor
     ) {}
@@ -70,7 +73,9 @@ class ApiConfigurationCache
             $apiCode,
             $websiteCode,
             'auth_type',
-            fn(): ?string => $this->apiConfigReader->getAuthType($apiCode, $websiteCode)
+            fn(): ?string => $this->apiConfigReader->getAuthType($apiCode, $websiteCode),
+            null,
+            true
         );
     }
 
@@ -80,7 +85,9 @@ class ApiConfigurationCache
             $apiCode,
             $websiteCode,
             'auth_controller',
-            fn(): ?string => $this->apiConfigReader->getAuthController($apiCode, $websiteCode)
+            fn(): ?string => $this->apiConfigReader->getAuthController($apiCode, $websiteCode),
+            null,
+            true
         );
     }
 
@@ -90,7 +97,9 @@ class ApiConfigurationCache
             $apiCode,
             $websiteCode,
             'auth_location',
-            fn(): ?string => $this->apiConfigReader->getAuthLocation($apiCode, $websiteCode)
+            fn(): ?string => $this->apiConfigReader->getAuthLocation($apiCode, $websiteCode),
+            null,
+            true
         );
     }
 
@@ -100,7 +109,9 @@ class ApiConfigurationCache
             $apiCode,
             $websiteCode,
             'auth_key',
-            fn(): ?string => $this->apiConfigReader->getAuthKey($apiCode, $websiteCode)
+            fn(): ?string => $this->apiConfigReader->getAuthKey($apiCode, $websiteCode),
+            null,
+            true
         );
     }
 
@@ -110,7 +121,9 @@ class ApiConfigurationCache
             $apiCode,
             $websiteCode,
             'auth_prefix',
-            fn(): ?string => $this->apiConfigReader->getAuthPrefix($apiCode, $websiteCode)
+            fn(): ?string => $this->apiConfigReader->getAuthPrefix($apiCode, $websiteCode),
+            null,
+            true
         );
     }
 
@@ -128,7 +141,9 @@ class ApiConfigurationCache
             'auth_values_' . $environment,
             fn(): array => $this->encryptAuthValues(
                 $this->apiConfigReader->getAuthValues($apiCode, $websiteCode)
-            )
+            ),
+            null,
+            true
         );
 
         return $this->decryptAuthValues($encryptedValues);
@@ -420,6 +435,7 @@ class ApiConfigurationCache
      * @param string      $configurationCode
      * @param callable    $resolver
      * @param string|null $endpointCode
+     * @param bool        $authValue
      *
      * @return mixed
      * @throws InvalidArgumentException
@@ -430,18 +446,21 @@ class ApiConfigurationCache
         string $websiteCode,
         string $configurationCode,
         callable $resolver,
-        ?string $endpointCode = null
+        ?string $endpointCode = null,
+        bool $authValue = false
     ): mixed {
         $this->validateIdentifiers($apiCode, $websiteCode, $endpointCode);
         $cacheKey = $this->getCacheKey($apiCode, $websiteCode, $configurationCode);
-        $cachedValue = $this->configurationValueCache->load($cacheKey);
+        $cache = $authValue ? $this->authValueCache : $this->configurationValueCache;
+        $cacheTag = $authValue ? self::AUTH_CACHE_TAG : self::CONFIG_CACHE_TAG;
+        $cachedValue = $cache->load($cacheKey);
 
         if ($cachedValue['hit']) {
             return $cachedValue['value'];
         }
 
         $value = $resolver();
-        $this->configurationValueCache->save($cacheKey, $value, [self::CACHE_TAG]);
+        $cache->save($cacheKey, $value, [$cacheTag]);
 
         return $value;
     }

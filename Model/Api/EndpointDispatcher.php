@@ -30,30 +30,35 @@ class EndpointDispatcher
         ApiRequestInterface $apiRequest,
         string $method,
     ): array {
-        $this->circuitBreaker->assertCallPermitted(
-            $apiRequest->getApiCode(),
-            $apiRequest->getWebsiteCode()
-        );
-
-        $this->rateLimiter->acquire(
-            $apiRequest->getApiCode(),
-            $apiRequest->getWebsiteCode()
-        );
-
         try {
+            $this->circuitBreaker->assertCallPermitted(
+                $apiRequest->getApiCode(),
+                $apiRequest->getWebsiteCode()
+            );
+
+            $this->rateLimiter->acquire(
+                $apiRequest->getApiCode(),
+                $apiRequest->getWebsiteCode()
+            );
+
             $response = $this->requestSender->send(
                 $apiRequest,
                 $method
             );
-        } catch (\Throwable $exception) {
+        } catch (\Throwable $th) {
             // Do not log the exception message: it may contain a credential-bearing URL.
             $this->circuitBreaker->recordFailure(
                 $apiRequest->getApiCode(),
                 $apiRequest->getWebsiteCode(),
-                $exception::class
+                $th::class
             );
 
-            throw $exception;
+            $this->scheduleRetry->execute(
+                $apiRequest,
+                [] // empty response means transport failiure
+            );
+
+            throw $th;
         }
 
         $this->outcomeRecorder->record(

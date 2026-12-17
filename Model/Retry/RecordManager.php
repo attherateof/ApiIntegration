@@ -18,14 +18,17 @@ use MageStack\ApiIntegration\Api\ApiRequestInterface;
 use MageStack\ApiIntegration\Api\ApiRetryRepositoryInterface;
 use MageStack\ApiIntegration\Api\Data\ApiRetryInterface;
 use MageStack\ApiIntegration\Model\ApiRetryFactory;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Serialize\SerializerInterface;
+use Magento\Framework\Stdlib\DateTime\DateTime;
 
 class RecordManager
 {
     public function __construct(
         private readonly ApiRetryFactory $apiRetryFactory,
         private readonly ApiRetryRepositoryInterface $apiRetryRepository,
-        private readonly SerializerInterface $serializer
+        private readonly SerializerInterface $serializer,
+        private readonly DateTime $dateTime
     ) {}
 
     /**
@@ -39,19 +42,6 @@ class RecordManager
     }
 
     /**
-     * Update and schedule a retry record by ID.
-     */
-    public function scheduleById(
-        int $retryId,
-        ApiRequestInterface $apiRequest,
-        string $nextRetryAt
-    ): int {
-        $apiRetry = $this->apiRetryRepository->getById($retryId);
-
-        return $this->scheduleApiRequest($apiRetry, $apiRequest, $nextRetryAt);
-    }
-
-    /**
      * Create or update a retry record using an API request.
      */
     public function scheduleByApiRequest(
@@ -60,53 +50,58 @@ class RecordManager
     ): int {
         $retryId = $apiRequest->getRetryId();
 
-        $apiRetry = $retryId === null
-            ? $this->apiRetryFactory->create()
-            : $this->apiRetryRepository->getById($retryId);
+        $apiRetry = $this->apiRetryFactory->create()
+            ->setApiCode($apiRequest->getApiCode())
+            ->setWebsiteCode($apiRequest->getWebsiteCode())
+            ->setEndpointCode($apiRequest->getEndpointCode())
+            ->setHeaders($this->serializer->serialize($apiRequest->getContextHeaders()))
+            ->setBody($this->serializer->serialize($apiRequest->getContextBody()))
+            ->setQuery($this->serializer->serialize($apiRequest->getContextQuery()))
+            ->setUriParams($this->serializer->serialize($apiRequest->getContextUriParams()))
+            ->setAttempt($apiRequest->getAttempt() + 1)
+            ->setApplyAuth($apiRequest->shouldApplyAuth())
+            ->setNextRetryAt($nextRetryAt)
+            ->setIsInQueue(false)
+            ->setIsMaxAttemptExceeded(false);
 
-        return $this->scheduleApiRequest($apiRetry, $apiRequest, $nextRetryAt);
+        if ($retryId !== null) {
+            $updated = $this->apiRetryRepository->atomicUpdate(
+                $apiRetry,
+                $retryId,
+                $apiRequest->getAttempt()
+            );
+
+            if (!$updated) {
+                throw new LocalizedException(
+                    __('The retry record was modified or deleted by another process.')
+                );
+            }
+
+            return $retryId;
+        }
+
+        return $this->schedule($apiRetry);
     }
 
     /**
-     * Dispatch a retry record.
+     * Atomically claim a retry record for queue dispatch.
      */
-    public function dispatch(ApiRetryInterface $apiRetry): void
+    public function dispatchById(int $retryId): bool
     {
-        $apiRetry->setIsInQueue(true);
-
-        $this->apiRetryRepository->save($apiRetry);
+        return $this->apiRetryRepository->claimForQueue(
+            $retryId,
+            $this->dateTime->gmtDate('Y-m-d H:i:s')
+        );
     }
 
     /**
-     * Dispatch a retry record by ID.
+     * Atomically claim a retry record using an API request.
      */
-    public function dispatchById(int $retryId): void
-    {
-        $apiRetry = $this->apiRetryRepository->getById($retryId);
-
-        $this->dispatch($apiRetry);
-    }
-
-    /**
-     * Dispatch a retry record using an API request.
-     */
-    public function dispatchByApiRequest(ApiRequestInterface $apiRequest): void
+    public function dispatchByApiRequest(ApiRequestInterface $apiRequest): bool
     {
         $retryId = $apiRequest->getRetryId();
 
-        if ($retryId === null) {
-            return;
-        }
-
-        $this->dispatchById($retryId);
-    }
-
-    /**
-     * Delete a retry record.
-     */
-    public function clear(ApiRetryInterface $apiRetry): void
-    {
-        $this->clearById((int) $apiRetry->getEntityId());
+        return $retryId !== null && $this->dispatchById($retryId);
     }
 
     /**
@@ -130,63 +125,50 @@ class RecordManager
     }
 
     /**
-     * Mark a retry record as terminal.
+     * Atomically mark a retry record as terminal.
      */
-    public function markMaxAttemptExceeded(ApiRetryInterface $apiRetry): void
-    {
-        $apiRetry
-            ->setNextRetryAt(null)
-            ->setIsInQueue(false)
-            ->setIsMaxAttemptExceeded(true);
-
-        $this->apiRetryRepository->save($apiRetry);
+    public function markMaxAttemptExceededById(
+        int $retryId,
+        int $expectedAttempt
+    ): bool {
+        return $this->apiRetryRepository->markMaxAttemptExceeded(
+            $retryId,
+            $expectedAttempt
+        );
     }
 
     /**
-     * Mark a retry record as terminal by ID.
-     */
-    public function markMaxAttemptExceededById(int $retryId): void
-    {
-        $apiRetry = $this->apiRetryRepository->getById($retryId);
-
-        $this->markMaxAttemptExceeded($apiRetry);
-    }
-
-    /**
-     * Mark a retry record as terminal using an API request.
+     * Atomically mark a retry record as terminal using an API request.
      */
     public function markMaxAttemptExceededByApiRequest(
         ApiRequestInterface $apiRequest
-    ): void {
+    ): bool {
         $retryId = $apiRequest->getRetryId();
 
-        if ($retryId !== null) {
-            $this->markMaxAttemptExceededById($retryId);
-        }
+        return $retryId !== null && $this->markMaxAttemptExceededById(
+            $retryId,
+            $apiRequest->getAttempt()
+        );
     }
 
     /**
-     * Populate and save a retry record using API request context.
+     * Atomically mark a retry record as consumed.
      */
-    private function scheduleApiRequest(
-        ApiRetryInterface $apiRetry,
-        ApiRequestInterface $apiRequest,
-        string $nextRetryAt
-    ): int {
-        $apiRetry
-            ->setApiCode($apiRequest->getApiCode())
-            ->setWebsiteCode($apiRequest->getWebsiteCode())
-            ->setEndpointCode($apiRequest->getEndpointCode())
-            ->setHeaders($this->serializer->serialize($apiRequest->getContextHeaders()))
-            ->setBody($this->serializer->serialize($apiRequest->getContextBody()))
-            ->setQuery($this->serializer->serialize($apiRequest->getContextQuery()))
-            ->setUriParams($this->serializer->serialize($apiRequest->getContextUriParams()))
-            ->setAttempt($apiRequest->getAttempt() + 1)
-            ->setApplyAuth($apiRequest->shouldApplyAuth())
-            ->setNextRetryAt($nextRetryAt)
-            ->setIsMaxAttemptExceeded(false)
-            ->setIsInQueue(false);
+    public function consumedById(int $retryId, int $expectedAttempt): bool
+    {
+        return $this->apiRetryRepository->markConsumed($retryId, $expectedAttempt);
+    }
 
-        return $this->schedule($apiRetry);
+    /**
+     * Atomically mark a retry record as consumed using an API request.
+     */
+    public function consumedByApiRequest(ApiRequestInterface $apiRequest): bool
+    {
+        $retryId = $apiRequest->getRetryId();
+
+        return $retryId !== null && $this->consumedById(
+            $retryId,
+            $apiRequest->getAttempt()
+        );
     }
 }

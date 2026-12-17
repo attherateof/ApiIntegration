@@ -1,6 +1,6 @@
 # MageStack API Integration for Magento
 
-> **Development status: in progress.** The module provides synchronous HTTP execution, dynamic admin configuration, response caching, and basic idempotency, circuit-breaker, and rate-limit controls. Automatic retry scheduling is not implemented, and the unit tests are focused rather than end-to-end. Review the limitations below before using it in production.
+> **Development status: in progress.** The module provides synchronous HTTP execution, dynamic admin configuration, response caching, basic idempotency/circuit-breaker/rate-limit controls, and queued retries. Queue delivery and recovery are not atomic, and the unit tests are focused rather than end-to-end. Review the limitations below before using it in production.
 
 MageStack API Integration provides shared infrastructure for defining and calling external HTTP APIs from Magento and Mage-OS. API and endpoint definitions are loaded from `etc/api_integration.xml` files and validated against this module's `etc/api_integration.xsd`.
 
@@ -122,6 +122,7 @@ class ContactClient
 ```
 
 The request context (and any request builder output) uses `header`, `body`, and `query` keys. At least one of these must contain a non-empty value or execution fails. Array request bodies are JSON-serialized and receive a JSON content type unless one is already supplied.
+For endpoint URLs containing placeholders such as `/orders/{orderId}`, provide matching scalar values with `setUriParams(['orderId' => 123])`. Values are URL-encoded, and an unresolved or invalid placeholder raises an exception before the HTTP request is sent.
 
 Without a response handler, the result includes `api_call_id`, `status_code`, `headers`, `body`, and `data`. `data` contains the deserialized response body when it is valid JSON; otherwise it is `null`. HTTP status codes are returned to the caller and are not automatically treated as exceptions. Transport failures are thrown. A configured response validator can apply integration-specific validation. TLS peer and host verification are enabled, and redirects are not followed.
 
@@ -167,7 +168,8 @@ Unspecified values fall back to the defaults above. Idempotency settings may be 
 
 ## Caching, logging, and diagnostics
 
-- Resolved API and endpoint settings, endpoint responses, and resilience state use the `api_integration` Magento cache type. Saving the API Integration admin section cleans that cache type.
+- Authentication settings and encrypted credential values use the `api_integration_auth` cache type. Resolved API/endpoint configuration and resilience state use `api_integration_config`; endpoint responses use `api_integration_response`. Saving the API Integration admin section cleans all three cache types.
+- Enable the cache types with `bin/magento cache:enable api_integration_auth api_integration_config api_integration_response`.
 - Endpoint response caching is enabled with `<cache enabled="true" ttl="..."/>` and stores successful 2xx responses. Cache keys vary by API, website, endpoint, and the prepared request headers, body, and query values.
 - **The response cache does not enforce the GET-only policy described in its implementation comment.** It can cache any method when enabled, and its key does not include the HTTP method or authentication added later in the request pipeline. Enable it only for safe operations whose result does not vary by those values.
 - HTTP calls are logged with a generated call ID. The logger attempts to redact common sensitive keys and key/value patterns; this is best-effort and should not be treated as a guarantee that arbitrary payloads are secret-free.
@@ -182,12 +184,12 @@ Authentication values are redacted in CLI output. This command displays configur
 
 ## Current limitations
 
-- `RetryExecutor` schedules eligible failed requests using the configured backoff and persists their request context. End-to-end retry execution is still incomplete: the retry queue consumer does not yet complete the request lifecycle, so scheduled retries are not sent again.
+- `ScheduleRetry` records eligible failures using the configured backoff. The retry dispatcher publishes an `ApiRetryInterface` message, and the queue consumer decodes its stored request context and executes it through `ApiService`. Publishing and updating retry state are not atomic, and failures can leave records marked as queued without recovery.
 - The default resilience state storage uses the Magento cache and non-atomic counter updates. Concurrent requests may under-count rate-limit usage, and more than one circuit-breaker probe may pass while half-open. Replace the storage implementation through DI if strict atomic or distributed guarantees are required.
 - Fixed-window rate limiting can admit up to roughly twice the configured limit around a window boundary. It rejects instead of delaying callers, and only numeric `Retry-After` values are interpreted.
 - The schema accepts authentication field attributes such as `required`, `class`, `value`, and `options`; dynamic admin field generation currently uses only `label`, `type`, and `encrypted`.
 - The module includes focused unit tests for configuration conversion/reading/caching, service delegation, endpoint execution, the circuit breaker, and the rate limiter, but no end-to-end integration suite.
-- Queue-based/asynchronous execution and pagination are not implemented. The extension component pools are empty until an integrating module registers implementations.
+- General asynchronous API dispatch and pagination are not implemented; queued execution is used for retries. The extension component pools are empty until an integrating module registers implementations.
 
 Treat the module as an integration framework in development, not as a complete production API client. Validate endpoint configuration, authentication, logging behavior, caching safety, concurrency behavior, and failure handling for each integration.
 
@@ -197,7 +199,7 @@ Treat the module as an integration framework in development, not as a complete p
 
 ## Architecture
 
-The module uses Magento dependency injection, merged XML configuration with XSD validation, scoped configuration, encrypted config fields, a dedicated cache type, the HTTP client, admin configuration plugins, observers, and Symfony Console. Extension interfaces for API components are in `Api/Api/Pool/`; implementations and internal collaborators are in `Model/`. `ApiConfigService` composes the configuration caches and component resolver, while `EndpointExecutor` coordinates request processing, transport, response caching, and resilience controls.
+The module uses Magento dependency injection, merged XML configuration with XSD validation, scoped configuration, encrypted config fields, dedicated authentication, configuration, and response cache types, the HTTP client, admin configuration plugins, observers, and Symfony Console. Extension interfaces for API components are in `Api/Api/Pool/`; implementations and internal collaborators are in `Model/`. `ApiConfigService` composes the configuration caches and component resolver, while `EndpointExecutor` coordinates request processing, transport, response caching, and resilience controls.
 
 ## Contributing
 

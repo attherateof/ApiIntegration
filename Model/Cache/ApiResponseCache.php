@@ -17,7 +17,7 @@ namespace MageStack\ApiIntegration\Model\Cache;
 use Magento\Framework\Serialize\SerializerInterface;
 use MageStack\ApiIntegration\Model\ApiConfigService;
 use MageStack\ApiIntegration\Api\ApiRequestInterface;
-use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
+use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationResponse;
 
 /**
  * Stores and retrieves cached API responses for cacheable endpoints;
@@ -28,11 +28,11 @@ use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
  */
 class ApiResponseCache
 {
-    private const CACHE_TAG = ApiIntegration::CACHE_TAG . '_END_POINT_RESPONSE';
+    private const CACHE_TAG = ApiIntegrationResponse::CACHE_TAG . '_END_POINT_RESPONSE';
 
     public function __construct(
         private readonly ApiConfigService $endpointConfiguration,
-        private readonly ApiIntegration $cache,
+        private readonly ApiIntegrationResponse $cache,
         private readonly SerializerInterface $serializer
     ) {}
 

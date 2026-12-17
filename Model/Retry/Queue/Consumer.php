@@ -14,8 +14,12 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Retry\Queue;
 
+use InvalidArgumentException;
 use MageStack\ApiIntegration\Api\ApiRequestInterfaceFactory;
 use MageStack\ApiIntegration\Api\ApiServiceInterface;
+use MageStack\ApiIntegration\Api\Data\ApiRetryInterface;
+use MageStack\ApiIntegration\Model\Retry\RecordManager;
+use Magento\Framework\Serialize\SerializerInterface;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -24,40 +28,68 @@ class Consumer
     public function __construct(
         private readonly ApiServiceInterface $apiService,
         private readonly ApiRequestInterfaceFactory $apiRequestFactory,
+        private readonly SerializerInterface $serializer,
+        private readonly RecordManager $retryRecordManager,
         private readonly LoggerInterface $logger
     ) {}
 
     /**
      * Process a retry message.
      *
-     * @param array $retry
+     * @param ApiRetryInterface $retry
+     * @return void
      */
-    public function process(array $retry): void
+    public function process(ApiRetryInterface $retry): void
     {
-        if (!$this->isValidRetryMessage($retry)) {
+        $retryId = $retry->getEntityId();
+        $apiCode = $retry->getApiCode();
+        $websiteCode = $retry->getWebsiteCode();
+        $endpointCode = $retry->getEndpointCode();
+        $attempt = $retry->getAttempt();
+        $headers = $this->decodeRequestData($retry->getHeaders());
+        $body = $this->decodeRequestData($retry->getBody());
+        $query = $this->decodeRequestData($retry->getQuery());
+        $uriParams = $this->decodeRequestData($retry->getUriParams());
+
+        if (
+            $retryId === null
+            || $retryId <= 0
+            || $apiCode === null
+            || $apiCode === ''
+            || $websiteCode === null
+            || $websiteCode === ''
+            || $endpointCode === null
+            || $endpointCode === ''
+            || $attempt < 1
+            || $headers === null
+            || $body === null
+            || $query === null
+            || $uriParams === null
+        ) {
             $this->logger->error(
                 '[MageStack][ApiRetry] Invalid retry message.',
-                ['retry' => $retry]
+                [
+                    'retry_id' => $retryId,
+                    'reason' => 'required_fields_missing_or_invalid',
+                ]
             );
 
             return;
         }
 
-        $retryId = $retry['entity_id'];
-
         try {
             $apiRequest = $this->apiRequestFactory
                 ->create()
-                ->setApiCode($retry['api_code'])
-                ->setWebsiteCode($retry['website_code'])
-                ->setEndpointCode($retry['endpoint_code'])
-                ->setHeaders($retry['headers'])
-                ->setBody($retry['body'])
-                ->setQuery($retry['query'])
-                ->setUriParams($retry['uri_params'])
+                ->setApiCode($apiCode)
+                ->setWebsiteCode($websiteCode)
+                ->setEndpointCode($endpointCode)
+                ->setHeaders($headers)
+                ->setBody($body)
+                ->setQuery($query)
+                ->setUriParams($uriParams)
                 ->setRetryId($retryId)
-                ->setAttempt($retry['attempt'])
-                ->setApplyAuth($retry['apply_auth']);
+                ->setAttempt($attempt)
+                ->setApplyAuth($retry->getApplyAuth());
 
             $this->apiService->execute($apiRequest);
         } catch (Throwable $exception) {
@@ -65,44 +97,40 @@ class Consumer
                 '[MageStack][ApiRetry] Failed to process retry message.',
                 [
                     'retry_id' => $retryId,
-                    'api_code' => $retry['api_code'],
-                    'website_code' => $retry['website_code'],
-                    'endpoint_code' => $retry['endpoint_code'],
-                    'attempt' => $retry['attempt'],
-                    'exception' => $exception,
+                    'api_code' => $apiCode,
+                    'website_code' => $websiteCode,
+                    'endpoint_code' => $endpointCode,
+                    'attempt' => $attempt,
+                    'exception_class' => $exception::class,
+                    'error_message' => 'Retry processing failed; request details omitted.',
+                    'stack_trace' => $exception->getTraceAsString(),
                 ]
             );
+        } finally {
+            if ($retryId !== null && $retryId > 0) {
+                $this->retryRecordManager->consumedById($retryId, $attempt);
+            }
         }
     }
 
     /**
-     * Validate required retry message fields.
+     * Decode a serialized request component from the stored retry record;
+     *
+     * @param string|null $value
+     * @return array<string|int, mixed>|null
      */
-    private function isValidRetryMessage(array $retry): bool
+    private function decodeRequestData(?string $value): ?array
     {
-        $requiredFields = [
-            'entity_id',
-            'api_code',
-            'website_code',
-            'endpoint_code',
-            'headers',
-            'body',
-            'query',
-            'uri_params',
-            'attempt',
-            'apply_auth',
-        ];
-
-        foreach ($requiredFields as $field) {
-            if (!array_key_exists($field, $retry)) {
-                return false;
-            }
+        if ($value === null) {
+            return null;
         }
 
-        return (int) $retry['entity_id'] > 0
-            && (string) $retry['api_code'] !== ''
-            && (string) $retry['website_code'] !== ''
-            && (string) $retry['endpoint_code'] !== ''
-            && (int) $retry['attempt'] >= 1;
+        try {
+            $data = $this->serializer->unserialize($value);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+
+        return is_array($data) ? $data : null;
     }
 }

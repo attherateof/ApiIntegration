@@ -1,9 +1,21 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Cache/etc/cache.xsd">
-    <type name="api_integration"
+    <type name="api_integration_auth"
           translate="label,description"
-          instance="MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration">
-        <label>API Integration Cache</label>
-        <description>Cache for API integration configuration</description>
+          instance="MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationAuth">
+        <label>API Integration Auth Cache</label>
+        <description>Cache for API integration tokens</description>
+    </type>
+    <type name="api_integration_config"
+          translate="label,description"
+          instance="MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationConfig">
+        <label>API Integration Config Cache</label>
+        <description>Cache for API integration and endpoint configuration and resilience state</description>
+    </type>
+    <type name="api_integration_response"
+          translate="label,description"
+          instance="MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationResponse">
+        <label>API Integration Response Cache</label>
+        <description>Cache for API integration endpoint responses</description>
     </type>
 </config>

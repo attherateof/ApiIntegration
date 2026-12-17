@@ -21,6 +21,18 @@ class EndpointRequestFactory
 
     public function create(ApiRequestInterface $apiRequest, string $method): void
     {
+        $this->apiConfiguration->getEndpointRequestValidator(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        )?->validate($apiRequest);
+
+        $this->apiConfiguration->getEndpointRequestBuilder(
+            $apiRequest->getApiCode(),
+            $apiRequest->getWebsiteCode(),
+            $apiRequest->getEndpointCode()
+        )?->build($apiRequest);
+
         $idempotencyEnabled = $this->apiConfiguration->getIdempotencyEnabled(
             $apiRequest->getApiCode(),
             $apiRequest->getWebsiteCode(),
@@ -42,25 +54,5 @@ class EndpointRequestFactory
                 $this->idempotencyKeyResolver->resolve($apiRequest)
             );
         }
-
-        // Never pass the internal idempotency context field to a request builder.
-        // $builderContext = $this->idempotencyKeyResolver->detach($context);
-
-        $this->apiConfiguration->getEndpointRequestValidator(
-            $apiRequest->getApiCode(),
-            $apiRequest->getWebsiteCode(),
-            $apiRequest->getEndpointCode()
-        )?->validate($apiRequest);
-
-        $this->apiConfiguration->getEndpointRequestBuilder(
-            $apiRequest->getApiCode(),
-            $apiRequest->getWebsiteCode(),
-            $apiRequest->getEndpointCode()
-        )?->build($apiRequest);
-
-        // $request = $builder !== null
-        //     ? $builder->build($apiRequest) : $apiRequest;
-
-        // return $apiRequest;
     }
 }

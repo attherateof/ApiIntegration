@@ -20,6 +20,7 @@ use Magento\Framework\Api\SearchCriteria;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\Api\SortOrderBuilder;
 use Magento\Framework\Stdlib\DateTime\DateTime;
+use MageStack\ApiIntegration\Model\Retry\Queue\Publisher;
 use Psr\Log\LoggerInterface;
 
 class DispatchPendingRetries
@@ -33,7 +34,7 @@ class DispatchPendingRetries
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
         private readonly SortOrderBuilder $sortOrderBuilder,
         private readonly DateTime $dateTime,
-        private readonly DispatchRetry $dispatchRetry,
+        private readonly Publisher $publisher,
         private readonly LoggerInterface $logger
     ) {}
 
@@ -63,7 +64,7 @@ class DispatchPendingRetries
     private function dispatch(ApiRetryInterface $apiRetry): void
     {
         try {
-            $this->dispatchRetry->execute($apiRetry);
+            $this->publisher->publish($apiRetry);
             $this->logger->info(
                 '[MageStack][ApiRetry] Retry dispatched.',
                 [
@@ -84,9 +85,16 @@ class DispatchPendingRetries
 
     private function buildSearchCriteria(): SearchCriteria
     {
-        $dueBefore = $this->dateTime->gmtDate(
+        $currentTimestamp = $this->dateTime->gmtTimestamp();
+
+        $dueFrom = $this->dateTime->gmtDate(
             'Y-m-d H:i:s',
-            $this->dateTime->gmtTimestamp() - self::RETRY_DELAY_SECONDS
+            $currentTimestamp - self::RETRY_DELAY_SECONDS
+        );
+
+        $dueTo = $this->dateTime->gmtDate(
+            'Y-m-d H:i:s',
+            $currentTimestamp
         );
 
         $sortOrder = $this->sortOrderBuilder
@@ -95,7 +103,8 @@ class DispatchPendingRetries
             ->create();
 
         return $this->searchCriteriaBuilder
-            ->addFilter(ApiRetryInterface::NEXT_RETRY_AT, $dueBefore, 'lteq')
+            ->addFilter(ApiRetryInterface::NEXT_RETRY_AT, $dueFrom, 'gteq')
+            ->addFilter(ApiRetryInterface::NEXT_RETRY_AT, $dueTo, 'lteq')
             ->addFilter(ApiRetryInterface::IS_MAX_ATTEMPT_EXCEEDED, 0, 'eq')
             ->addFilter(ApiRetryInterface::IS_IN_QUEUE, 0, 'eq')
             ->setSortOrders([$sortOrder])

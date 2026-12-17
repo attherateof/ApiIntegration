@@ -11,5 +11,5 @@ interface RequestValidatorInterface
     /**
      * Validate the request arguments.
      */
-    public function validate(ApiRequestInterface $apiRequest): array;
+    public function validate(ApiRequestInterface $apiRequest): void;
 }

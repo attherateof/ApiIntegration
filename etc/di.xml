@@ -74,6 +74,31 @@
         </arguments>
     </type>
 
+    <!-- Dedicated cache backends -->
+    <virtualType name="MageStack\ApiIntegration\Model\Cache\ConfigValueCache" type="MageStack\ApiIntegration\Model\Cache\ConfigurationValueCache">
+        <arguments>
+            <argument name="cache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationConfig</argument>
+        </arguments>
+    </virtualType>
+
+    <virtualType name="MageStack\ApiIntegration\Model\Cache\AuthValueCache" type="MageStack\ApiIntegration\Model\Cache\ConfigurationValueCache">
+        <arguments>
+            <argument name="cache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationAuth</argument>
+        </arguments>
+    </virtualType>
+    
+    <type name="MageStack\ApiIntegration\Model\Cache\ApiConfigurationCache">
+        <arguments>
+            <argument name="configurationValueCache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\ConfigValueCache</argument>
+            <argument name="authValueCache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\AuthValueCache</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Model\Cache\EndpointConfigurationCache">
+        <arguments>
+            <argument name="configurationValueCache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\ConfigValueCache</argument>
+        </arguments>
+    </type>
+
     <!-- API integration configuration -->
     <virtualType name="MageStack\ApiIntegration\Model\ApiIntegrationConfig\Reader" type="Magento\Framework\Config\Reader\Filesystem">
         <arguments>

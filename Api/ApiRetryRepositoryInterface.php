@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Copyright (c) MageStack
  *
@@ -62,4 +63,16 @@ interface ApiRetryRepositoryInterface
      * @throws CouldNotDeleteException
      */
     public function deleteById(int $entityId): bool;
+
+    public function claimForQueue(int $retryId, string $currentTime): bool;
+
+    public function markConsumed(int $retryId, int $expectedAttempt): bool;
+
+    public function markMaxAttemptExceeded(int $retryId, int $expectedAttempt): bool;
+
+    public function atomicUpdate(
+        ApiRetryInterface $apiRetry,
+        int $retryId,
+        int $expectedAttempt
+    ): bool;
 }

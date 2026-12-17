@@ -89,7 +89,7 @@ class ApiService implements ApiServiceInterface
                 )
                 ?->validate($apiRequest, $response);
 
-            if ($cacheKey !== null && $this->isCacheable($response)) {
+            if ($cacheKey !== null && $this->isCacheable($response) && ($method === 'GET' || $method === 'HEAD')) {
                 $this->responseCache->save(
                     $cacheKey,
                     $response,

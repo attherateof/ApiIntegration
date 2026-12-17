@@ -16,14 +16,14 @@ namespace MageStack\ApiIntegration\Model\Cache;
 use InvalidArgumentException;
 use Magento\Framework\Exception\LocalizedException;
 use MageStack\ApiIntegration\Model\ApiIntegrationConfig\EndpointConfigurationResolver;
-use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegration;
+use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationConfig;
 
 /**
  * Caches resolved endpoint configuration values.
  */
 class EndpointConfigurationCache
 {
-    private const CACHE_TAG = ApiIntegration::CACHE_TAG . '_ENDPOINT_CONFIG';
+    private const CACHE_TAG = ApiIntegrationConfig::CACHE_TAG . '_ENDPOINT_CONFIG';
 
     public function __construct(
         private readonly ConfigurationValueCache $configurationValueCache,

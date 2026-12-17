@@ -11,5 +11,5 @@ interface RequestBuilderInterface
     /**
      * Build the request payload and URL parameters from configuration.
      */
-    public function build(ApiRequestInterface $apiRequest): array;
+    public function build(ApiRequestInterface $apiRequest): void;
 }
