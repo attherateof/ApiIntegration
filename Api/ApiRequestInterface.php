@@ -20,6 +20,8 @@ interface ApiRequestInterface
 
     public function setUriParams(array $uriParams = []): self;
 
+    public function setRetryId(int $retryId): self;
+
     public function setAttempt(int $attempt): self;
 
     public function setApplyAuth(bool $applyAuth): self;
@@ -37,6 +39,16 @@ interface ApiRequestInterface
     public function getQuery(): array;
 
     public function getUriParams(): array;
+
+    public function getContextHeaders(): array;
+
+    public function getContextBody(): array;
+
+    public function getContextQuery(): array;
+
+    public function getContextUriParams(): array;
+
+    public function getRetryId(): ?int;
 
     public function getAttempt(): int;
 

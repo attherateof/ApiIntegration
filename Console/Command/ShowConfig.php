@@ -7,6 +7,7 @@ namespace MageStack\ApiIntegration\Console\Command;
 use Magento\Framework\Console\Cli;
 use MageStack\ApiIntegration\Model\ApiConfigService;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Helper\TableFactory;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -14,8 +15,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 class ShowConfig extends Command
 {
     public function __construct(
-        private readonly ApiConfigService $apiConfiguration
-
+        private readonly ApiConfigService $apiConfiguration,
+        private readonly TableFactory $tableFactory
     ) {
         parent::__construct();
     }
@@ -23,7 +24,7 @@ class ShowConfig extends Command
     protected function configure(): void
     {
         $this->setName('magestack:api-integration:config')
-            ->setDescription('Print API integration configuration as JSON')
+            ->setDescription('Print API integration configuration')
             ->addArgument('api-code', InputArgument::REQUIRED, 'API configuration code')
             ->addArgument('website-code', InputArgument::REQUIRED, 'Website configuration code')
             ->addArgument('endpoint-code', InputArgument::REQUIRED, 'Endpoint configuration code');
@@ -34,114 +35,28 @@ class ShowConfig extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         try {
-            $apiCode = (string)$input->getArgument('api-code');
-            $websiteCode = (string)$input->getArgument('website-code');
-            $endpointCode = (string)$input->getArgument('endpoint-code');
-            $environment = $this->apiConfiguration->getEnvironment($apiCode, $websiteCode);
-            $authValues = $this->apiConfiguration->getAuthValues($apiCode, $websiteCode);
+            $apiCode = (string) $input->getArgument('api-code');
+            $websiteCode = (string) $input->getArgument('website-code');
+            $endpointCode = (string) $input->getArgument('endpoint-code');
 
-            $configuration = [
-                'enabled' => $this->apiConfiguration->isEnabled($apiCode, $websiteCode) && $this->apiConfiguration->isEndpointEnabled(
-                    $apiCode,
-                    $websiteCode,
-                    $endpointCode
-                ),
-                'environment' => $environment,
-                'authentication' => [
-                    'type' => $this->apiConfiguration->getAuthType(
-                        $apiCode,
-                        $websiteCode
-                    ),
-                    'config' => array_map(
-                        static fn(?string $value): ?string => $value === null ? null : '[REDACTED]',
-                        $authValues
-                    ),
-                ],
-                'endpoint' => [
-                    'key' => $this->apiConfiguration->getEndpointCacheKeyPrefix(
-                        $apiCode,
-                        $websiteCode,
-                        $endpointCode
-                    ),
-                    'method' => $this->apiConfiguration->getEndpointMethod(
-                        $apiCode,
-                        $websiteCode,
-                        $endpointCode
-                    ),
-                    'url' => $this->apiConfiguration->getEndpointUrl(
-                        $apiCode,
-                        $websiteCode,
-                        $endpointCode
-                    ),
-                    'timeout' => $this->apiConfiguration->getEndpointTimeout(
-                        $apiCode,
-                        $websiteCode,
-                        $endpointCode
-                    ),
-                    'cache' => [
-                        'enabled' => $this->apiConfiguration->isEndpointCacheEnabled(
-                            $apiCode,
-                            $websiteCode,
-                            $endpointCode
-                        ),
-                        'ttl' => $this->apiConfiguration->getEndpointCacheTtl(
-                            $apiCode,
-                            $websiteCode,
-                            $endpointCode
-                        )
-                    ],
-                    'retry' => [
-                        'enabled' => $this->apiConfiguration->isEndpointRetryEnabled(
-                            $apiCode,
-                            $websiteCode,
-                            $endpointCode
-                        ),
-                        'max_attempts' => $this->apiConfiguration->getEndpointRetryMaxAttempts(
-                            $apiCode,
-                            $websiteCode,
-                            $endpointCode
-                        ),
-                        'backoff_multiplier' => $this->apiConfiguration
-                            ->getEndpointRetryBackoffMultiplier(
-                                $apiCode,
-                                $websiteCode,
-                                $endpointCode
-                            ),
-                        'http_codes' => $this->apiConfiguration->getEndpointRetryHttpCodes(
-                            $apiCode,
-                            $websiteCode,
-                            $endpointCode
-                        ),
-                    ],
-                    'request_builder' => $this->apiConfiguration->getEndpointRequestBuilder(
-                        $apiCode,
-                        $websiteCode,
-                        $endpointCode
-                    ),
-                    'request_validator' => $this->apiConfiguration->getEndpointRequestValidator(
-                        $apiCode,
-                        $websiteCode,
-                        $endpointCode
-                    ),
-                    'response_handler' => $this->apiConfiguration->getEndpointResponseHandler(
-                        $apiCode,
-                        $websiteCode,
-                        $endpointCode
-                    ),
-                    'response_validator' => $this->apiConfiguration->getEndpointResponseValidator(
-                        $apiCode,
-                        $websiteCode,
-                        $endpointCode
-                    ),
-                ],
-            ];
+            $this->renderGeneralConfiguration(
+                $output,
+                $apiCode,
+                $websiteCode,
+                $endpointCode
+            );
 
-            $output->writeln(
-                json_encode(
-                    $configuration,
-                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
-                ),
-                OutputInterface::OUTPUT_RAW
+            $this->renderAuthenticationConfiguration(
+                $output,
+                $apiCode,
+                $websiteCode
+            );
+
+            $this->renderEndpointConfiguration(
+                $output,
+                $apiCode,
+                $websiteCode,
+                $endpointCode
             );
 
             return Cli::RETURN_SUCCESS;
@@ -150,5 +65,227 @@ class ShowConfig extends Command
 
             return Cli::RETURN_FAILURE;
         }
+    }
+
+    private function renderGeneralConfiguration(
+        OutputInterface $output,
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): void {
+        $this->renderTable($output, 'General Configuration', [
+            ['API Code', $apiCode],
+            ['Website Code', $websiteCode],
+            [
+                'Enabled',
+                $this->apiConfiguration->isEnabled($apiCode, $websiteCode)
+                    && $this->apiConfiguration->isEndpointEnabled(
+                        $apiCode,
+                        $websiteCode,
+                        $endpointCode
+                    ),
+            ],
+            ['Environment', $this->apiConfiguration->getEnvironment($apiCode, $websiteCode)],
+        ]);
+    }
+
+    private function renderAuthenticationConfiguration(
+        OutputInterface $output,
+        string $apiCode,
+        string $websiteCode
+    ): void {
+        $rows = [
+            ['Type', $this->apiConfiguration->getAuthType($apiCode, $websiteCode)],
+        ];
+
+        foreach ($this->apiConfiguration->getAuthValues($apiCode, $websiteCode) as $key => $value) {
+            $rows[] = [$key, $value === null ? null : '[REDACTED]'];
+        }
+
+        $this->renderTable($output, 'Authentication Configuration', $rows);
+    }
+
+    private function renderEndpointConfiguration(
+        OutputInterface $output,
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): void {
+        $this->renderTable($output, 'Endpoint Configuration', [
+            ['Endpoint Code', $endpointCode],
+            [
+                'Cache Key Prefix',
+                $this->apiConfiguration->getEndpointCacheKeyPrefix(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'Method',
+                $this->apiConfiguration->getEndpointMethod(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'URL',
+                $this->apiConfiguration->getEndpointUrl(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'Timeout',
+                $this->apiConfiguration->getEndpointTimeout(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+        ]);
+
+        $this->renderTable($output, 'Cache Configuration', [
+            [
+                'Enabled',
+                $this->apiConfiguration->isEndpointCacheEnabled(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'TTL',
+                $this->apiConfiguration->getEndpointCacheTtl(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+        ]);
+
+        $this->renderTable($output, 'Retry Configuration', [
+            [
+                'Enabled',
+                $this->apiConfiguration->isEndpointRetryEnabled(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'Max Attempts',
+                $this->apiConfiguration->getEndpointRetryMaxAttempts(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'Backoff Multiplier',
+                $this->apiConfiguration->getEndpointRetryBackoffMultiplier(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'Initial delay',
+                $this->apiConfiguration->getEndpointRetryInitialDelay(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'HTTP Codes',
+                $this->apiConfiguration->getEndpointRetryHttpCodes(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+        ]);
+
+        $this->renderTable($output, 'Endpoint Handlers', [
+            [
+                'Request Builder',
+                $this->apiConfiguration->getEndpointRequestBuilder(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'Request Validator',
+                $this->apiConfiguration->getEndpointRequestValidator(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'Response Handler',
+                $this->apiConfiguration->getEndpointResponseHandler(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+            [
+                'Response Validator',
+                $this->apiConfiguration->getEndpointResponseValidator(
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
+                ),
+            ],
+        ]);
+    }
+
+    private function renderTable(
+        OutputInterface $output,
+        string $title,
+        array $rows
+    ): void {
+        $output->writeln('');
+        $output->writeln(sprintf('<info>%s</info>', $title));
+
+        $table = $this->tableFactory->create([
+            'output' => $output,
+        ]);
+
+        $table->setHeaders(['Configuration', 'Value']);
+        $table->setRows(array_map(
+            fn(array $row): array => [
+                $row[0],
+                $this->formatValue($row[1]),
+            ],
+            $rows
+        ));
+
+        $table->render();
+    }
+
+    private function formatValue(mixed $value): string
+    {
+        if (is_bool($value)) {
+            return $value ? '<info>Yes</info>' : '<comment>No</comment>';
+        }
+
+        if ($value === null || $value === '') {
+            return '<comment>Not configured</comment>';
+        }
+
+        if (is_array($value)) {
+            return implode(', ', array_map(
+                static fn(mixed $item): string => (string) $item,
+                $value
+            ));
+        }
+
+        return (string) $value;
     }
 }

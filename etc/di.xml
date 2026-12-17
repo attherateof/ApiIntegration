@@ -1,20 +1,80 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
-    <virtualType name="MageStack\Agent\Logger\Handler" type="Magento\Framework\Logger\Handler\Base">
+    <!-- Logging -->
+    <virtualType name="MageStack\ApiIntegration\Logger\Handler" type="Magento\Framework\Logger\Handler\Base">
         <arguments>
             <argument name="fileName" xsi:type="string">/var/log/mage-agent.log</argument>
+            <argument name="loggerType" xsi:type="const">Monolog\Logger::DEBUG</argument>
         </arguments>
     </virtualType>
 
-    <virtualType name="MageStack\Agent\Logger\Logger" type="Magento\Framework\Logger\Monolog">
+    <virtualType name="MageStack\ApiIntegration\Logger\Logger" type="Magento\Framework\Logger\Monolog">
         <arguments>
-            <argument name="name" xsi:type="string">mageAgent</argument>
+            <argument name="name" xsi:type="string">mage_stack_api_integration</argument>
             <argument name="handlers" xsi:type="array">
-                <item name="system" xsi:type="object">MageStack\Agent\Logger\Handler</item>
+                <item name="system" xsi:type="object">MageStack\ApiIntegration\Logger\Handler</item>
             </argument>
         </arguments>
     </virtualType>
 
+    <!-- Assign the module logger to classes that emit logs -->
+    <type name="MageStack\ApiIntegration\Cron\Retry">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Model\Api\Log">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Model\Api\Resilience\CircuitBreaker">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Model\Api\Resilience\RateLimiter">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Model\Api\ScheduleRetry">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Model\ApiRetryRepository">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Model\ApiService">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Model\Cache\Resilience\StateStorage">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Model\Retry\DispatchPendingRetries">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Model\Retry\Queue\Consumer">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+    <type name="MageStack\ApiIntegration\Plugin\DynamicConfig">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
+
+    <!-- API integration configuration -->
     <virtualType name="MageStack\ApiIntegration\Model\ApiIntegrationConfig\Reader" type="Magento\Framework\Config\Reader\Filesystem">
         <arguments>
             <argument name="converter" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\Converter</argument>
@@ -33,15 +93,18 @@
             <argument name="reader" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\Reader</argument>
         </arguments>
     </type>
-    <preference for="MageStack\ApiIntegration\Api\ApiServiceInterface" type="MageStack\ApiIntegration\Model\ApiService"/>
-    <preference for="MageStack\ApiIntegration\Api\ApiRequestInterface" type="MageStack\ApiIntegration\Model\ApiRequest"/>
+
+    <!-- Console commands -->
     <type name="Magento\Framework\Console\CommandListInterface">
         <arguments>
             <argument name="commands" xsi:type="array">
                 <item name="api_integration_config" xsi:type="object">MageStack\ApiIntegration\Console\Command\ShowConfig</item>
+                <item name="api_integration_retry_trigger" xsi:type="object">MageStack\ApiIntegration\Console\Command\TriggerRetry</item>
             </argument>
         </arguments>
     </type>
+
+    <!-- API component pools -->
     <virtualType name="MageStack\ApiIntegration\Model\Api\Pool\RequestBuilderPool" type="MageStack\ApiIntegration\Model\Api\Pool">
         <arguments>
             <argument name="items" xsi:type="array"/>
@@ -86,4 +149,14 @@
             <argument name="authControllerPool" xsi:type="object">MageStack\ApiIntegration\Model\Api\Pool\AuthControllerPool</argument>
         </arguments>
     </type>
+
+    <!-- Retry service contracts -->
+    <preference for="MageStack\ApiIntegration\Api\Data\ApiRetryInterface" type="MageStack\ApiIntegration\Model\ApiRetry"/>
+    <preference for="MageStack\ApiIntegration\Api\ApiRetryRepositoryInterface" type="MageStack\ApiIntegration\Model\ApiRetryRepository"/>
+    <preference for="MageStack\ApiIntegration\Api\Data\ApiRetrySearchResultsInterface" type="Magento\Framework\Api\SearchResults"/>
+
+
+    <!-- Service contract implementations -->
+    <preference for="MageStack\ApiIntegration\Api\ApiServiceInterface" type="MageStack\ApiIntegration\Model\ApiService"/>
+    <preference for="MageStack\ApiIntegration\Api\ApiRequestInterface" type="MageStack\ApiIntegration\Model\ApiRequest"/>
 </config>

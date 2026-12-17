@@ -17,7 +17,6 @@ use MageStack\ApiIntegration\Model\Cache\Resilience\StateStorage;
 use MageStack\ApiIntegration\Model\ApiConfigService;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use Magento\Framework\Exception\LocalizedException;
-use Magento\Framework\Stdlib\DateTime\DateTime;
 use Psr\Log\LoggerInterface;
 
 class CircuitBreaker

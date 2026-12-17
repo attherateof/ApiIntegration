@@ -30,6 +30,8 @@ class EndpointConfigurationResolver
 
     private const DEFAULT_RETRY_BACKOFF_MULTIPLIER = 2.0;
 
+    private const DEFAULT_INITIAL_DELAY = 300;
+
     private const DEFAULT_RETRY_MAX_ATTEMPTS = 3;
 
     private const DEFAULT_RETRY_HTTP_CODES = [
@@ -216,6 +218,16 @@ class EndpointConfigurationResolver
             self::DEFAULT_RETRY_BACKOFF_MULTIPLIER
         );
 
+        $retryInitialDelay = $this->resolveNestedValue(
+            [
+                [$websiteEndpoint, 'retry', 'initial_delay'],
+                [$websiteConfiguration, 'retry', 'initial_delay'],
+                [$defaultEndpoint, 'retry', 'initial_delay'],
+                [$defaultConfiguration, 'retry', 'initial_delay']
+            ],
+            self::DEFAULT_INITIAL_DELAY
+        );
+
         $retryMaxAttempts = $this->resolveNestedValue(
             [
                 [$websiteEndpoint, 'retry', 'max_attempts'],
@@ -314,6 +326,7 @@ class EndpointConfigurationResolver
             ],
             'retry' => [
                 'enabled' => $retryEnabled,
+                'initial_delay' => $retryInitialDelay,
                 'backoff_multiplier' => $retryBackoffMultiplier,
                 'max_attempts' => $retryMaxAttempts,
                 'http_codes' => $retryHttpCodes

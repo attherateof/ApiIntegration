@@ -152,6 +152,7 @@
         </xs:sequence>
         <xs:attribute name="enabled" type="xs:boolean" use="optional" default="false"/>
         <xs:attribute name="max_attempts" type="xs:positiveInteger" use="optional" default="3"/>
+        <xs:attribute name="initial_delay" type="xs:positiveInteger" use="optional" default="300"/>
         <xs:attribute name="backoff_multiplier" type="positiveDecimalType" use="optional" default="2.0"/>
     </xs:complexType>
     <xs:complexType name="cacheType">

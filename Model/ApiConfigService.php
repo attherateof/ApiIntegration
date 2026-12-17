@@ -31,8 +31,7 @@ class ApiConfigService
         private readonly ApiConfigurationCache $apiConfigurationCache,
         private readonly EndpointConfigurationCache $endpointConfigurationCache,
         private readonly ApiComponentResolver $apiComponentResolver
-    ) {
-    }
+    ) {}
 
     public function isEnabled(string $apiCode, string $websiteCode): bool
     {
@@ -332,6 +331,19 @@ class ApiConfigService
             $websiteCode,
             $endpointCode,
             'retry.backoff_multiplier'
+        );
+    }
+
+    public function getEndpointRetryInitialDelay(
+        string $apiCode,
+        string $websiteCode,
+        string $endpointCode
+    ): float {
+        return $this->getEndpointConfigurationValue(
+            $apiCode,
+            $websiteCode,
+            $endpointCode,
+            'retry.initial_delay'
         );
     }
 

@@ -30,6 +30,7 @@ class Converter implements ConverterInterface
     private const TAG_TIMEOUT = 'timeout';
     private const TAG_RETRY = 'retry';
     private const TAG_MAX_ATTEMPTS = 'max_attempts';
+    private const TAG_INITIAL_DELAY = 'initial_delay';
     private const TAG_BACKOFF_MULTIPLIER = 'backoff_multiplier';
     private const TAG_HTTP_CODE = 'http_code';
     private const TAG_HTTP_CODES = 'http_codes';
@@ -221,6 +222,7 @@ class Converter implements ConverterInterface
         return [
             self::TAG_ENABLED => $this->getOptionalBoolAttribute($node, self::TAG_ENABLED),
             self::TAG_MAX_ATTEMPTS => $this->getOptionalIntAttribute($node, self::TAG_MAX_ATTEMPTS),
+            self::TAG_INITIAL_DELAY => $this->getOptionalIntAttribute($node, self::TAG_INITIAL_DELAY),
             self::TAG_BACKOFF_MULTIPLIER => $this->getOptionalFloatAttribute($node, self::TAG_BACKOFF_MULTIPLIER),
             self::TAG_HTTP_CODES => $httpCodes,
         ];

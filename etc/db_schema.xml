@@ -1,12 +1,10 @@
-
 <?xml version="1.0"?>
-<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
 
     <table name="magestack_api_retry"
            resource="default"
            engine="innodb"
-           comment="MageStack API Request">
+           comment="MageStack API Retry Request">
 
         <column xsi:type="int"
                 name="entity_id"
@@ -67,6 +65,25 @@
                 default="1"
                 comment="Apply Authentication"/>
 
+        <column xsi:type="smallint"
+                name="is_max_attempt_exceeded"
+                unsigned="true"
+                nullable="false"
+                default="0"
+                comment="Is Max Attempt Exceeded"/>
+
+        <column xsi:type="smallint"
+                name="is_in_queue"
+                unsigned="true"
+                nullable="false"
+                default="0"
+                comment="Is Max Attempt Exceeded"/>
+
+        <column xsi:type="timestamp"
+                name="next_retry_at"
+                nullable="true"
+                comment="Next Retry At"/>
+
         <column xsi:type="timestamp"
                 name="created_at"
                 nullable="false"
@@ -94,6 +111,13 @@
 
         <index referenceId="MAGSTACK_API_REQUEST_ENDPOINT_CODE" indexType="btree">
             <column name="endpoint_code"/>
+        </index>
+
+        <!-- Serves the retry cron: equality on is_max_attempt_exceeded, range on next_retry_at -->
+        <index referenceId="MAGESTACK_API_RETRY_IS_MAX_ATTEMPT_EXCEEDED_NEXT_RETRY_AT" indexType="btree">
+            <column name="is_max_attempt_exceeded"/>
+            <column name="next_retry_at"/>
+            <column name="is_in_queue"/>
         </index>
 
     </table>

@@ -18,7 +18,7 @@ class EndpointDispatcher
         private readonly RateLimiter $rateLimiter,
         private readonly HttpRequestSender $requestSender,
         private readonly ResponseOutcomeRecorder $outcomeRecorder,
-        private readonly RetryExecutor $retryExecutor
+        private readonly ScheduleRetry $scheduleRetry
     ) {}
 
     /**
@@ -62,9 +62,9 @@ class EndpointDispatcher
             $response
         );
 
-        $this->retryExecutor->execute(
+        $this->scheduleRetry->execute(
             $apiRequest,
-            $response['status_code']
+            $response
         );
 
         return $response;
