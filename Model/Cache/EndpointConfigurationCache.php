@@ -29,7 +29,8 @@ class EndpointConfigurationCache
         private readonly ConfigurationValueCache $configurationValueCache,
         private readonly EndpointConfigurationResolver $endpointConfigurationResolver,
         private readonly ApiConfigurationCache $apiConfigurationCache
-    ) {}
+    ) {
+    }
 
     /**
      * Retrieve an endpoint configuration value, resolving and caching the full
@@ -143,8 +144,7 @@ class EndpointConfigurationCache
 
     private function validateRelativePath(string $relativePath): void
     {
-        if (
-            $relativePath === ''
+        if ($relativePath === ''
             || !preg_match('/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/', $relativePath)
         ) {
             throw new InvalidArgumentException(

@@ -46,7 +46,8 @@ class EndpointConfigurationResolver
 
     public function __construct(
         private readonly ConfigProvider $configProvider
-    ) {}
+    ) {
+    }
 
     /**
      * @param callable(): ?string $baseUrlResolver
@@ -347,8 +348,7 @@ class EndpointConfigurationResolver
     ): array {
         $apis = $configuration['apis'] ?? [];
 
-        if (
-            !isset($apis[$apiCode])
+        if (!isset($apis[$apiCode])
             || !is_array($apis[$apiCode])
         ) {
             throw new InvalidArgumentException(
@@ -371,8 +371,7 @@ class EndpointConfigurationResolver
     ): array {
         $websites = $apiConfiguration['websites'] ?? [];
 
-        if (
-            !isset($websites[$websiteCode])
+        if (!isset($websites[$websiteCode])
             || !is_array($websites[$websiteCode])
         ) {
             return [];
@@ -390,8 +389,7 @@ class EndpointConfigurationResolver
     ): array {
         $endpoints = $websiteConfiguration['endpoints'] ?? [];
 
-        if (
-            !isset($endpoints[$endpointCode])
+        if (!isset($endpoints[$endpointCode])
             || !is_array($endpoints[$endpointCode])
         ) {
             return [];
@@ -425,8 +423,7 @@ class EndpointConfigurationResolver
         mixed $default
     ): mixed {
         foreach ($sources as [$configuration, $key]) {
-            if (
-                array_key_exists($key, $configuration)
+            if (array_key_exists($key, $configuration)
                 && $configuration[$key] !== null
             ) {
                 return $configuration[$key];
@@ -451,8 +448,7 @@ class EndpointConfigurationResolver
         mixed $default
     ): mixed {
         foreach ($sources as [$configuration, $key, $subKey]) {
-            if (
-                array_key_exists($key, $configuration)
+            if (array_key_exists($key, $configuration)
                 && is_array($configuration[$key])
                 && array_key_exists($subKey, $configuration[$key])
                 && $configuration[$key][$subKey] !== null
@@ -495,8 +491,7 @@ class EndpointConfigurationResolver
                 ? (string) $key
                 : $parentPath . '_' . $key;
 
-            if (
-                is_array($value)
+            if (is_array($value)
                 && !array_is_list($value)
             ) {
                 $result += $this->flattenConfiguration(

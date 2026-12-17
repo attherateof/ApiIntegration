@@ -10,7 +10,8 @@ class CallIdGenerator
 {
     public function __construct(
         private readonly DateTime $dateTime
-    ) {}
+    ) {
+    }
 
     public function generate(): string
     {

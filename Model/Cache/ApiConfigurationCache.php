@@ -33,7 +33,8 @@ class ApiConfigurationCache
         private readonly ConfigurationValueCache $authValueCache,
         private readonly ApiConfigReader $apiConfigReader,
         private readonly EncryptorInterface $encryptor
-    ) {}
+    ) {
+    }
 
     public function isEnabled(string $apiCode, string $websiteCode): bool
     {

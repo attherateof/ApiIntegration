@@ -22,7 +22,8 @@ class Pool
         private readonly array $items,
         private readonly string $itemInterface,
         private readonly string $itemType
-    ) {}
+    ) {
+    }
 
     /**
      * Get the configured item for a code.

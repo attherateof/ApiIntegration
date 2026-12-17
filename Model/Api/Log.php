@@ -32,7 +32,8 @@ class Log
 
     public function __construct(
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     public function logRequest(string $apiCallId, array $request): void
     {
@@ -97,8 +98,7 @@ class Log
         );
 
         foreach (self::SENSITIVE_FIELDS as $field) {
-            if (
-                $normalizedKey === $field
+            if ($normalizedKey === $field
                 || str_contains($normalizedKey, $field)
             ) {
                 return true;

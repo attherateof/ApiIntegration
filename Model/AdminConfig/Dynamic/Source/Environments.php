@@ -11,7 +11,7 @@ use Magento\Store\Model\StoreManagerInterface;
 
 /**
  * Provides environment options for an API configuration.
- * 
+ *
  * THis code will work in admin area only.
  *
  * Website-specific environments override default environments
@@ -24,7 +24,8 @@ class Environments
     public function __construct(
         private readonly RequestInterface $request,
         private readonly StoreManagerInterface $storeManager
-    ) {}
+    ) {
+    }
 
     /**
      * Return available environment options for the current scope.

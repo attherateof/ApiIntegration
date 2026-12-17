@@ -17,7 +17,8 @@ class ResponseOutcomeRecorder
         private readonly CircuitBreaker $circuitBreaker,
         private readonly ApiConfigService $apiConfiguration,
         private readonly RateLimiter $rateLimiter
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $response
@@ -29,8 +30,7 @@ class ResponseOutcomeRecorder
     ): void {
         $status = (int)$response['status_code'];
 
-        if (
-            $this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode)
+        if ($this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode)
             && $status >=  $this->apiConfiguration->getCircuitBreakerFailureStatusFrom($apiCode, $websiteCode)
             && $status <= 599
         ) {

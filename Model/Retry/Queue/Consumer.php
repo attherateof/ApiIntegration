@@ -31,7 +31,8 @@ class Consumer
         private readonly SerializerInterface $serializer,
         private readonly RecordManager $retryRecordManager,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     /**
      * Process a retry message.
@@ -51,8 +52,7 @@ class Consumer
         $query = $this->decodeRequestData($retry->getQuery());
         $uriParams = $this->decodeRequestData($retry->getUriParams());
 
-        if (
-            $retryId === null
+        if ($retryId === null
             || $retryId <= 0
             || $apiCode === null
             || $apiCode === ''

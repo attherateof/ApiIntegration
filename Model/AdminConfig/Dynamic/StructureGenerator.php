@@ -32,7 +32,8 @@ class StructureGenerator
      */
     public function __construct(
         private readonly FieldBuilder $fieldBuilder
-    ) {}
+    ) {
+    }
 
     /**
      * @param array $config Merged configuration (root key "apis")

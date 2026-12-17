@@ -19,7 +19,8 @@ class EndpointDispatcher
         private readonly HttpRequestSender $requestSender,
         private readonly ResponseOutcomeRecorder $outcomeRecorder,
         private readonly ScheduleRetry $scheduleRetry
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $request

@@ -22,7 +22,7 @@ use Magento\Framework\Model\AbstractModel;
 /**
  * Represents a stored API request awaiting retry;
  * Class ApiRetry
- * 
+ *
  * @method $this setEntityId(int $entityId): ApiRetryInterface
  * @method mixed getData(string $key = '', string|int|null $index = null)
  *

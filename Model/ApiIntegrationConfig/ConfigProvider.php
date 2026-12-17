@@ -12,7 +12,8 @@ class ConfigProvider
 
     public function __construct(
         private readonly ReaderInterface $reader
-    ) {}
+    ) {
+    }
 
     public function resolve(): array
     {

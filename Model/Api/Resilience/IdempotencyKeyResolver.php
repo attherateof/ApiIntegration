@@ -32,7 +32,8 @@ class IdempotencyKeyResolver
     public function __construct(
         private readonly CallIdGenerator $callIdGenerator,
         private readonly ApiConfigService $apiConfiguration,
-    ) {}
+    ) {
+    }
 
     /**
      * Return the key supplied by the caller, or create a new random one.

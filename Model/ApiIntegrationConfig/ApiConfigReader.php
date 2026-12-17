@@ -43,7 +43,8 @@ class ApiConfigReader
         private readonly ConfigProvider $configProvider,
         private readonly EncryptorInterface $encryptor,
         private readonly PathBuilder $pathBuilder
-    ) {}
+    ) {
+    }
 
     /**
      * Return whether an integration is enabled, falling back to its configured default.

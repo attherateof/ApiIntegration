@@ -16,7 +16,8 @@ class EndpointRequestFactory
     public function __construct(
         private readonly ApiConfigService $apiConfiguration,
         private readonly IdempotencyKeyResolver $idempotencyKeyResolver
-    ) {}
+    ) {
+    }
 
 
     public function create(ApiRequestInterface $apiRequest, string $method): void
@@ -45,8 +46,7 @@ class EndpointRequestFactory
             $apiRequest->getEndpointCode()
         );
 
-        if (
-            $idempotencyEnabled
+        if ($idempotencyEnabled
             && in_array(strtoupper(trim($method)), $idempotencyMethods, true)
         ) {
             $this->idempotencyKeyResolver->attach(

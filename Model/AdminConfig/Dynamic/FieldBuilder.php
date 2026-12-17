@@ -31,7 +31,8 @@ class FieldBuilder
     public function __construct(
         private readonly PathBuilder $pathBuilder,
         private readonly Environments $environments
-    ) {}
+    ) {
+    }
 
     /**
      * @param string $apiCode

@@ -37,7 +37,8 @@ class DynamicConfig
         private readonly ConfigProvider $configProvider,
         private readonly StructureGenerator $structureGenerator,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     /**
      * Adds the generated groups to this module's section before Magento merges the structure.

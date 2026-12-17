@@ -43,7 +43,8 @@ class RateLimiter
         private readonly ApiConfigService $apiConfiguration,
         private readonly DateTime $dateTime,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     /**
      * Take one request slot or reject the call.
@@ -122,7 +123,7 @@ class RateLimiter
      * @param string $apiCode
      * @param string $websiteCode
      * @param int $seconds
-     * 
+     *
      * @return void
      */
     public function blockFor(

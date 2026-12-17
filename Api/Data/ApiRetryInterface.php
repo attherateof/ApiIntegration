@@ -17,7 +17,7 @@ namespace MageStack\ApiIntegration\Api\Data;
 /**
  * Data contract for a stored API request awaiting retry;
  * Interface ApiRetryInterface
- * 
+ *
  * @namespace MageStack\ApiIntegration\Api\Data
  */
 interface ApiRetryInterface
@@ -45,7 +45,7 @@ interface ApiRetryInterface
 
     /**
      * due to abstruct model
-     * 
+     *
      * @param int $entityId
      * @return $this
      */

@@ -23,7 +23,8 @@ class Retry
     public function __construct(
         private readonly DispatchPendingRetries $pendingRetryProcessor,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     /**
      * Cron entry point.

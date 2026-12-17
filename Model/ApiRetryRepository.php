@@ -50,7 +50,8 @@ class ApiRetryRepository implements ApiRetryRepositoryInterface
         private readonly ApiRetrySearchResultsInterfaceFactory $searchResultsFactory,
         private readonly CollectionProcessorInterface $collectionProcessor,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     /**
      * @inheritDoc

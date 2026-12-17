@@ -11,7 +11,8 @@ class RetryTimeCalculator
 {
     public function __construct(
         private readonly DateTime $dateTime
-    ) {}
+    ) {
+    }
 
     public function calculate(
         int $initialDelay,

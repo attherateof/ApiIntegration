@@ -30,7 +30,8 @@ class CircuitBreaker
         private readonly ApiConfigService $apiConfiguration,
         private readonly DateTime $dateTime,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     /**
      * Reject calls while the circuit is open or a probe is in progress.
@@ -236,8 +237,7 @@ class CircuitBreaker
                     $circuit['window_started_at'] ?? 0
                 );
 
-                if (
-                    $failures === 0
+                if ($failures === 0
                     || $now - $windowStartedAt > $failureWindowSeconds
                 ) {
                     $failures = 0;

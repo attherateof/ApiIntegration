@@ -15,7 +15,8 @@ class ConfigurationValueCache
 {
     public function __construct(
         private readonly FrontendInterface $cache
-    ) {}
+    ) {
+    }
 
     /**
      * @return array{hit: bool, value: mixed}

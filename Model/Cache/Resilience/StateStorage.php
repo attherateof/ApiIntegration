@@ -22,7 +22,8 @@ class StateStorage
         private readonly SerializerInterface $serializer,
         private readonly LockManagerInterface $lockManager,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     public function get(string $key): ?array
     {

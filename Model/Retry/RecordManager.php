@@ -24,15 +24,25 @@ use Magento\Framework\Stdlib\DateTime\DateTime;
 
 class RecordManager
 {
+    /**
+     * @param ApiRetryFactory $apiRetryFactory
+     * @param ApiRetryRepositoryInterface $apiRetryRepository
+     * @param SerializerInterface $serializer
+     * @param DateTime $dateTime
+     */
     public function __construct(
         private readonly ApiRetryFactory $apiRetryFactory,
         private readonly ApiRetryRepositoryInterface $apiRetryRepository,
         private readonly SerializerInterface $serializer,
         private readonly DateTime $dateTime
-    ) {}
+    ) {
+    }
 
     /**
      * Save a retry record.
+     *
+     * @param ApiRetryInterface $apiRetry
+     * @return int
      */
     public function schedule(ApiRetryInterface $apiRetry): int
     {
@@ -43,6 +53,11 @@ class RecordManager
 
     /**
      * Create or update a retry record using an API request.
+     *
+     * @param ApiRequestInterface $apiRequest
+     * @param string $nextRetryAt
+     * @return int
+     * @throws LocalizedException
      */
     public function scheduleByApiRequest(
         ApiRequestInterface $apiRequest,
@@ -54,10 +69,10 @@ class RecordManager
             ->setApiCode($apiRequest->getApiCode())
             ->setWebsiteCode($apiRequest->getWebsiteCode())
             ->setEndpointCode($apiRequest->getEndpointCode())
-            ->setHeaders($this->serializer->serialize($apiRequest->getContextHeaders()))
-            ->setBody($this->serializer->serialize($apiRequest->getContextBody()))
-            ->setQuery($this->serializer->serialize($apiRequest->getContextQuery()))
-            ->setUriParams($this->serializer->serialize($apiRequest->getContextUriParams()))
+            ->setHeaders($this->serializeContext($apiRequest->getContextHeaders()))
+            ->setBody($this->serializeContext($apiRequest->getContextBody()))
+            ->setQuery($this->serializeContext($apiRequest->getContextQuery()))
+            ->setUriParams($this->serializeContext($apiRequest->getContextUriParams()))
             ->setAttempt($apiRequest->getAttempt() + 1)
             ->setApplyAuth($apiRequest->shouldApplyAuth())
             ->setNextRetryAt($nextRetryAt)
@@ -85,6 +100,9 @@ class RecordManager
 
     /**
      * Atomically claim a retry record for queue dispatch.
+     *
+     * @param int $retryId
+     * @return bool
      */
     public function dispatchById(int $retryId): bool
     {
@@ -96,6 +114,9 @@ class RecordManager
 
     /**
      * Atomically claim a retry record using an API request.
+     *
+     * @param ApiRequestInterface $apiRequest
+     * @return bool
      */
     public function dispatchByApiRequest(ApiRequestInterface $apiRequest): bool
     {
@@ -106,6 +127,9 @@ class RecordManager
 
     /**
      * Delete a retry record by ID.
+     *
+     * @param int $retryId
+     * @return void
      */
     public function clearById(int $retryId): void
     {
@@ -114,6 +138,9 @@ class RecordManager
 
     /**
      * Delete a retry record using an API request.
+     *
+     * @param ApiRequestInterface $apiRequest
+     * @return void
      */
     public function clearByApiRequest(ApiRequestInterface $apiRequest): void
     {
@@ -126,6 +153,10 @@ class RecordManager
 
     /**
      * Atomically mark a retry record as terminal.
+     *
+     * @param int $retryId
+     * @param int $expectedAttempt
+     * @return bool
      */
     public function markMaxAttemptExceededById(
         int $retryId,
@@ -139,6 +170,9 @@ class RecordManager
 
     /**
      * Atomically mark a retry record as terminal using an API request.
+     *
+     * @param ApiRequestInterface $apiRequest
+     * @return bool
      */
     public function markMaxAttemptExceededByApiRequest(
         ApiRequestInterface $apiRequest
@@ -153,6 +187,10 @@ class RecordManager
 
     /**
      * Atomically mark a retry record as consumed.
+     *
+     * @param int $retryId
+     * @param int $expectedAttempt
+     * @return bool
      */
     public function consumedById(int $retryId, int $expectedAttempt): bool
     {
@@ -161,6 +199,9 @@ class RecordManager
 
     /**
      * Atomically mark a retry record as consumed using an API request.
+     *
+     * @param ApiRequestInterface $apiRequest
+     * @return bool
      */
     public function consumedByApiRequest(ApiRequestInterface $apiRequest): bool
     {
@@ -170,5 +211,25 @@ class RecordManager
             $retryId,
             $apiRequest->getAttempt()
         );
+    }
+
+    /**
+     * Serialize retry request context.
+     *
+     * @param array<mixed> $context
+     * @return string
+     * @throws LocalizedException
+     */
+    private function serializeContext(array $context): string
+    {
+        $serialized = $this->serializer->serialize($context);
+
+        if (!is_string($serialized)) {
+            throw new LocalizedException(
+                __('Unable to serialize retry request context.')
+            );
+        }
+
+        return $serialized;
     }
 }

@@ -34,7 +34,8 @@ class ApiResponseCache
         private readonly ApiConfigService $endpointConfiguration,
         private readonly ApiIntegrationResponse $cache,
         private readonly SerializerInterface $serializer
-    ) {}
+    ) {
+    }
 
     /**
      * Returns a cache key, or null when the call must not be cached.

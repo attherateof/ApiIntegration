@@ -25,7 +25,8 @@ class Client
         private readonly SerializerInterface $serializer,
         private readonly Log $apiCallLogger,
         private readonly CallIdGenerator $apiCallIdGenerator
-    ) {}
+    ) {
+    }
 
     /**
      * @inheritDoc

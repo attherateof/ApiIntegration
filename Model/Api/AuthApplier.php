@@ -27,7 +27,8 @@ class AuthApplier
 
     public function __construct(
         private readonly ApiConfigService $apiConfiguration
-    ) {}
+    ) {
+    }
 
     /**
      * Apply authentication credentials to the API request.

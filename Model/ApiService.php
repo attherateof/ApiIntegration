@@ -34,7 +34,8 @@ class ApiService implements ApiServiceInterface
         private readonly EndpointDispatcher $dispatcher,
         private readonly ApiResponseCache $responseCache,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     /**
      * Execute a configured API endpoint.

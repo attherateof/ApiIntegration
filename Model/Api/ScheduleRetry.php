@@ -27,7 +27,8 @@ class ScheduleRetry
         private readonly RecordManager $retryRecordManager,
         private readonly RetryTimeCalculator $retryTimeCalculator,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     /**
      * Evaluate the response and schedule a retry when eligible.

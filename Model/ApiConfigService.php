@@ -31,7 +31,8 @@ class ApiConfigService
         private readonly ApiConfigurationCache $apiConfigurationCache,
         private readonly EndpointConfigurationCache $endpointConfigurationCache,
         private readonly ApiComponentResolver $apiComponentResolver
-    ) {}
+    ) {
+    }
 
     public function isEnabled(string $apiCode, string $websiteCode): bool
     {
