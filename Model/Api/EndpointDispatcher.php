@@ -19,8 +19,7 @@ class EndpointDispatcher
         private readonly HttpRequestSender $requestSender,
         private readonly ResponseOutcomeRecorder $outcomeRecorder,
         private readonly ScheduleRetry $scheduleRetry
-    ) {
-    }
+    ) {}
 
     /**
      * @param array<string, mixed> $request
@@ -56,7 +55,7 @@ class EndpointDispatcher
 
             $this->scheduleRetry->execute(
                 $apiRequest,
-                [] // empty response means transport failiure
+                [] // empty response means transport/circuit_break/rate_limiter failiure
             );
 
             throw $th;

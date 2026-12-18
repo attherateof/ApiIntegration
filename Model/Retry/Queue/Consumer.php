@@ -68,8 +68,12 @@ class Consumer
             || $query === null
             || $uriParams === null
         ) {
+            if ($retryId !== null && $retryId > 0) {
+                $this->retryRecordManager->clearById($retryId);
+            }
+
             $this->logger->error(
-                '[MageStack][ApiRetry] Invalid retry message.',
+                '[MageStack][ApiRetry] Invalid retry message and removed from DB.',
                 [
                     'retry_id' => $retryId,
                     'reason' => 'required_fields_missing_or_invalid',
@@ -80,9 +84,6 @@ class Consumer
         }
 
         try {
-
-
-
             $apiRequest = $this->apiRequestFactory
                 ->create()
                 ->setApiCode($apiCode)

@@ -10,37 +10,11 @@ The module has a clear request-object entry point and useful Magento extension s
 
 ## Findings
 
-### P0 - Retry repository contains a PHP syntax error
-
-[`Model/ApiRetryRepository.php`](./Model/ApiRetryRepository.php#L178) omits a comma between `$apiRetry->getData()` and `$retryId` in the call to `atomicUpdate()`. PHP lint reports `unexpected variable "$retryId", expecting ")"` at line 185. Loading this class fails, blocking retry repository operations and potentially dependency injection or module startup paths that instantiate it.
-
-**Recommendation:** Fix the argument separator and make module-wide PHP lint a required check before deployment.
-
-### P1 - Retry publisher invokes a nonexistent method
-
-[`Model/Retry/Queue/Publisher.php`](./Model/Retry/Queue/Publisher.php#L33) calls `RecordManager::dispatch($retry)`. [`Model/Retry/RecordManager.php`](./Model/Retry/RecordManager.php#L89) exposes `dispatchById()` and `dispatchByApiRequest()`, but no `dispatch()` method. The resulting `Error` is caught by [`DispatchPendingRetries`](./Model/Retry/DispatchPendingRetries.php#L64), which logs the failure and continues; no retry message is published. Fixing the parse error alone will therefore not restore retry processing.
-
-**Recommendation:** Connect the publisher to the intended atomic claim operation and add an integration-level test that proves a due record is claimed and published exactly once. Also define how a broker publish failure releases or recovers a claimed record.
-
-### P1 - Retry scheduling can persist credentials and lose idempotency keys
-
-[`Model/ApiRequest.php`](./Model/ApiRequest.php#L48) captures context only while the context array is empty. [`AuthApplier`](./Model/Api/AuthApplier.php#L135) later adds credentials using those same setters, and [`RecordManager`](./Model/Retry/RecordManager.php#L57) serializes the context into the retry record. When the original header, query, or body context is empty, the applied credential can become part of the persisted context. The corresponding columns in [`etc/db_schema.xml`](./etc/db_schema.xml#L36) are plain text and are not encrypted.
-
-The same snapshot behavior can omit an automatically generated idempotency header: if the request already has any headers, `IdempotencyKeyResolver::attach()` updates the live headers but does not refresh the non-empty context snapshot. The retry can then generate a different key, weakening duplicate-side-effect protection.
-
-**Recommendation:** Keep caller input, generated idempotency metadata, and effective transport credentials in distinct fields. Persist only the retry-safe request context; regenerate credentials when consuming the retry, and explicitly preserve the original idempotency key in a dedicated field. Add tests for empty and non-empty initial headers, query, and body.
-
 ### P1 - Retry poller can permanently miss due records
 
 [`Model/Retry/DispatchPendingRetries.php`](./Model/Retry/DispatchPendingRetries.php#L28) fetches at most 100 records and filters `next_retry_at` to the rolling interval from `now - 60 seconds` through `now` ([lines 86-111](./Model/Retry/DispatchPendingRetries.php#L86)). There is no pagination loop. If more than 100 retries become due in that interval, later records fall outside the interval on the next cron run. A delayed cron can similarly skip records older than 60 seconds.
 
 **Recommendation:** Select all eligible records with `next_retry_at <= now`, paginate until drained, and atomically claim each record. Add recovery for records claimed before a failed broker publish.
-
-### P1 - Resilience guard failures bypass retry scheduling
-
-[`Model/Api/EndpointDispatcher.php`](./Model/Api/EndpointDispatcher.php#L33) runs the circuit-breaker and rate-limit checks before entering the `try` block that routes transport exceptions to `ScheduleRetry`. A guard rejection therefore bypasses retry policy. For a queued retry, [`Consumer`](./Model/Retry/Queue/Consumer.php#L109) still marks the delivered attempt consumed in `finally`; the record's retry timestamp is not advanced, and the poller's rolling time window can later stop selecting it.
-
-**Recommendation:** Define whether circuit-open and rate-limit rejections should be rescheduled. If so, route them through an explicit retry path that computes a new due time; do not treat them as a completed attempt without updating retry state.
 
 ### P1 - HTTP logs can expose secrets and personal data
 
@@ -48,11 +22,6 @@ The same snapshot behavior can omit an automatically generated idempotency heade
 
 **Recommendation:** Default to identifiers, status, duration, and allowlisted metadata. Make payload logging opt-in, size-limited, and structurally redacted before serialization; omit exception messages when they may contain request URLs or credentials.
 
-### P2 - Invalid retry messages can leave records marked in queue
-
-[`Consumer::process()`](./Model/Retry/Queue/Consumer.php#L54) returns for invalid identifiers or undecodable request data before entering the `try/finally` block that calls `consumedById()` ([lines 76-112](./Model/Retry/Queue/Consumer.php#L76)). If the broker acknowledges the message after this normal return, the corresponding database record can remain `is_in_queue = 1` without a message available to process it.
-
-**Recommendation:** Put validation and execution under a cleanup policy that handles any record with a valid positive ID. For irrecoverably malformed data, clear or terminally mark the record and emit an identifier-only diagnostic.
 
 ### P2 - An empty retry status list overrides the configured defaults
 
