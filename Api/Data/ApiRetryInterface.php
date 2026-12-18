@@ -26,6 +26,7 @@ interface ApiRetryInterface
     public const API_CODE = 'api_code';
     public const WEBSITE_CODE = 'website_code';
     public const ENDPOINT_CODE = 'endpoint_code';
+    public const IDEMPOTENCY_KEY = 'idempotency_key';
     public const HEADERS = 'headers';
     public const BODY = 'body';
     public const QUERY = 'query';
@@ -87,46 +88,57 @@ interface ApiRetryInterface
     /**
      * @return string|null
      */
-    public function getHeaders(): ?string;
+    public function getIdempotencyKey(): ?string;
 
     /**
-     * @param string|null $headers
+     * @param string $itempotencyKey
      * @return ApiRetryInterface
      */
-    public function setHeaders(?string $headers): ApiRetryInterface;
+    public function setIdempotencyKey(string $itempotencyKey): ApiRetryInterface;
 
     /**
-     * @return string|null
+     * @return array|null
      */
-    public function getBody(): ?string;
+    public function getHeaders(): ?array;
 
     /**
-     * @param string|null $body
+     * @param array|null $headers
      * @return ApiRetryInterface
      */
-    public function setBody(?string $body): ApiRetryInterface;
+    public function setHeaders(?array $headers): ApiRetryInterface;
 
     /**
-     * @return string|null
+     * @return array|null
      */
-    public function getQuery(): ?string;
+    public function getBody(): ?array;
 
     /**
-     * @param string|null $query
+     * @param array|null $body
      * @return ApiRetryInterface
      */
-    public function setQuery(?string $query): ApiRetryInterface;
+    public function setBody(?array $body): ApiRetryInterface;
 
     /**
-     * @return string|null
+     * @return array|null
      */
-    public function getUriParams(): ?string;
+    public function getQuery(): ?array;
 
     /**
-     * @param string|null $uriParams
+     * @param array|null $query
      * @return ApiRetryInterface
      */
-    public function setUriParams(?string $uriParams): ApiRetryInterface;
+    public function setQuery(?array $query): ApiRetryInterface;
+
+    /**
+     * @return array|null
+     */
+    public function getUriParams(): ?array;
+
+    /**
+     * @param array|null $uriParams
+     * @return ApiRetryInterface
+     */
+    public function setUriParams(?array $uriParams): ApiRetryInterface;
 
     /**
      * @return int

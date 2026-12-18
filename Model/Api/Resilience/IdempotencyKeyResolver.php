@@ -32,8 +32,7 @@ class IdempotencyKeyResolver
     public function __construct(
         private readonly CallIdGenerator $callIdGenerator,
         private readonly ApiConfigService $apiConfiguration,
-    ) {
-    }
+    ) {}
 
     /**
      * Return the key supplied by the caller, or create a new random one.
@@ -42,34 +41,28 @@ class IdempotencyKeyResolver
      *
      * @return string
      *
-     * @throws LocalizedException
      * @throws \Exception
      */
     public function resolve(ApiRequestInterface $apiRequest): string
     {
-        $headers = $apiRequest->getHeaders();
+        return $this->callIdGenerator->generate();
+    }
 
-        $idempotencyHeader = $this->apiConfiguration->getIdempotencyHeader(
-            $apiRequest->getApiCode(),
-            $apiRequest->getWebsiteCode(),
-            $apiRequest->getEndpointCode()
-        ) ?? self::CONTEXT_KEY;
-
-
-        $existing = $headers[$idempotencyHeader] ?? null;
+    public function isExists(ApiRequestInterface $apiRequest): bool
+    {
+        $existing = $apiRequest->getHeaders()[$this->getKey($apiRequest)] ?? null;
 
         if ($existing === null || $existing === '') {
-            return $this->callIdGenerator->generate();
+            return false;
         }
 
-        // The key becomes a header value, so reject anything that could break the header.
         if (!is_string($existing) || preg_match('/^[\x21-\x7E]{1,255}$/', $existing) !== 1) {
             throw new LocalizedException(
                 __('The idempotency key must be 1-255 printable ASCII characters without spaces.')
             );
         }
 
-        return $existing;
+        return true;
     }
 
     /**
@@ -78,16 +71,19 @@ class IdempotencyKeyResolver
     public function attach(ApiRequestInterface $apiRequest, string $key): void
     {
         $headers = $apiRequest->getHeaders();
+        $headers[$this->getKey($apiRequest)] = $key;
 
-        $idempotencyHeader = $this->apiConfiguration->getIdempotencyHeader(
+        $apiRequest->setHeaders($headers);
+    }
+
+
+    public function getKey(ApiRequestInterface $apiRequest): string
+    {
+        return $this->apiConfiguration->getIdempotencyHeader(
             $apiRequest->getApiCode(),
             $apiRequest->getWebsiteCode(),
             $apiRequest->getEndpointCode()
         ) ?? self::CONTEXT_KEY;
-
-        $headers[$idempotencyHeader] = $key;
-
-        $apiRequest->setHeaders($headers);
     }
 
     /**

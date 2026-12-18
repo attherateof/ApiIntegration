@@ -3,7 +3,7 @@
     <!-- Logging -->
     <virtualType name="MageStack\ApiIntegration\Logger\Handler" type="Magento\Framework\Logger\Handler\Base">
         <arguments>
-            <argument name="fileName" xsi:type="string">/var/log/mage-agent.log</argument>
+            <argument name="fileName" xsi:type="string">/var/log/magestack_api_integration.log</argument>
             <argument name="loggerType" xsi:type="const">Monolog\Logger::DEBUG</argument>
         </arguments>
     </virtualType>

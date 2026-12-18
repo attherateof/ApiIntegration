@@ -20,6 +20,7 @@ use MageStack\ApiIntegration\Api\ApiServiceInterface;
 use MageStack\ApiIntegration\Api\Data\ApiRetryInterface;
 use MageStack\ApiIntegration\Model\Retry\RecordManager;
 use Magento\Framework\Serialize\SerializerInterface;
+use MageStack\ApiIntegration\Model\Api\Resilience\IdempotencyKeyResolver;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -30,9 +31,9 @@ class Consumer
         private readonly ApiRequestInterfaceFactory $apiRequestFactory,
         private readonly SerializerInterface $serializer,
         private readonly RecordManager $retryRecordManager,
+        private readonly IdempotencyKeyResolver $idempotencyResolver,
         private readonly LoggerInterface $logger
-    ) {
-    }
+    ) {}
 
     /**
      * Process a retry message.
@@ -47,12 +48,13 @@ class Consumer
         $websiteCode = $retry->getWebsiteCode();
         $endpointCode = $retry->getEndpointCode();
         $attempt = $retry->getAttempt();
-        $headers = $this->decodeRequestData($retry->getHeaders());
-        $body = $this->decodeRequestData($retry->getBody());
-        $query = $this->decodeRequestData($retry->getQuery());
-        $uriParams = $this->decodeRequestData($retry->getUriParams());
+        $headers = $retry->getHeaders();
+        $body = $retry->getBody();
+        $query = $retry->getQuery();
+        $uriParams = $retry->getUriParams();
 
-        if ($retryId === null
+        if (
+            $retryId === null
             || $retryId <= 0
             || $apiCode === null
             || $apiCode === ''
@@ -78,18 +80,28 @@ class Consumer
         }
 
         try {
+
+
+
             $apiRequest = $this->apiRequestFactory
                 ->create()
                 ->setApiCode($apiCode)
                 ->setWebsiteCode($websiteCode)
                 ->setEndpointCode($endpointCode)
-                ->setHeaders($headers)
                 ->setBody($body)
                 ->setQuery($query)
                 ->setUriParams($uriParams)
                 ->setRetryId($retryId)
                 ->setAttempt($attempt)
                 ->setApplyAuth($retry->getApplyAuth());
+
+            $idempotency = $retry->getIdempotencyKey();
+            if ($idempotency) {
+                $idempotencyKey = $this->idempotencyResolver->getKey($apiRequest);
+                $headers[$idempotencyKey] = $idempotency;
+            }
+
+            $apiRequest->setHeaders($headers);
 
             $this->apiService->execute($apiRequest);
         } catch (Throwable $exception) {

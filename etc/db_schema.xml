@@ -31,6 +31,12 @@
                 nullable="false"
                 comment="Endpoint Code"/>
 
+        <column xsi:type="varchar"
+                name="idempotency_key"
+                length="255"
+                nullable="true"
+                comment="Idempotency Key"/>
+
         <column xsi:type="text"
                 name="headers"
                 nullable="true"

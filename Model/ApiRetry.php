@@ -18,6 +18,9 @@ use MageStack\ApiIntegration\Api\Data\ApiRetryInterface;
 use MageStack\ApiIntegration\Model\ResourceModel\ApiRetry as ApiRetryResource;
 use Magento\Framework\DataObject\IdentityInterface;
 use Magento\Framework\Model\AbstractModel;
+use MageStack\ApiIntegration\Model\Retry\DataCryptor;
+use Magento\Framework\Model\Context;
+use Magento\Framework\Registry;
 
 /**
  * Represents a stored API request awaiting retry;
@@ -46,6 +49,14 @@ class ApiRetry extends AbstractModel implements ApiRetryInterface, IdentityInter
      * @var string
      */
     protected $_eventObject = 'api_retry';
+
+    public function __construct(
+        private readonly DataCryptor $requestDataCryptor,
+        Context $context,
+        Registry $registry
+    ) {
+        parent::__construct($context, $registry);
+    }
 
     /**
      * @inheritDoc
@@ -127,76 +138,110 @@ class ApiRetry extends AbstractModel implements ApiRetryInterface, IdentityInter
         return $this->setData(ApiRetryInterface::ENDPOINT_CODE, $endpointCode);
     }
 
+
     /**
      * @inheritDoc
      */
-    public function getHeaders(): ?string
+    public function getIdempotencyKey(): ?string
     {
-        $value = $this->getData(ApiRetryInterface::HEADERS);
-
-        return $value === null ? null : (string) $value;
+        return $this->requestDataCryptor->decryptString(
+            $this->getData(ApiRetryInterface::IDEMPOTENCY_KEY)
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function setHeaders(?string $headers): ApiRetryInterface
+    public function setIdempotencyKey(string $itempotencyKey): ApiRetryInterface
     {
-        return $this->setData(ApiRetryInterface::HEADERS, $headers);
+        return $this->setData(
+            ApiRetryInterface::IDEMPOTENCY_KEY,
+            $this->requestDataCryptor->encryptString($itempotencyKey)
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function getBody(): ?string
+    public function getHeaders(): ?array
     {
-        $value = $this->getData(ApiRetryInterface::BODY);
-
-        return $value === null ? null : (string) $value;
+        return $this->requestDataCryptor->decryptArray(
+            $this->getData(ApiRetryInterface::HEADERS)
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function setBody(?string $body): ApiRetryInterface
+    public function setHeaders(?array $headers): ApiRetryInterface
     {
-        return $this->setData(ApiRetryInterface::BODY, $body);
+        return $this->setData(
+            ApiRetryInterface::HEADERS,
+            $this->requestDataCryptor->encryptArray($headers)
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function getQuery(): ?string
+    public function getBody(): ?array
     {
-        $value = $this->getData(ApiRetryInterface::QUERY);
-
-        return $value === null ? null : (string) $value;
+        return $this->requestDataCryptor->decryptArray(
+            $this->getData(ApiRetryInterface::BODY)
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function setQuery(?string $query): ApiRetryInterface
+    public function setBody(?array $body): ApiRetryInterface
     {
-        return $this->setData(ApiRetryInterface::QUERY, $query);
+        return $this->setData(
+            ApiRetryInterface::BODY,
+            $this->requestDataCryptor->encryptArray($body)
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function getUriParams(): ?string
+    public function getQuery(): ?array
     {
-        $value = $this->getData(ApiRetryInterface::URI_PARAMS);
-
-        return $value === null ? null : (string) $value;
+        return $this->requestDataCryptor->decryptArray(
+            $this->getData(ApiRetryInterface::QUERY)
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function setUriParams(?string $uriParams): ApiRetryInterface
+    public function setQuery(?array $query): ApiRetryInterface
     {
-        return $this->setData(ApiRetryInterface::URI_PARAMS, $uriParams);
+        return $this->setData(
+            ApiRetryInterface::QUERY,
+            $this->requestDataCryptor->encryptArray($query)
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getUriParams(): ?array
+    {
+        return $this->requestDataCryptor->decryptArray(
+            $this->getData(ApiRetryInterface::URI_PARAMS)
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function setUriParams(?array $uriParams): ApiRetryInterface
+    {
+        return $this->setData(
+            ApiRetryInterface::URI_PARAMS,
+            $this->requestDataCryptor->encryptArray($uriParams)
+        );
     }
 
     /**

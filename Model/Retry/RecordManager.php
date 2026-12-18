@@ -19,24 +19,22 @@ use MageStack\ApiIntegration\Api\ApiRetryRepositoryInterface;
 use MageStack\ApiIntegration\Api\Data\ApiRetryInterface;
 use MageStack\ApiIntegration\Model\ApiRetryFactory;
 use Magento\Framework\Exception\LocalizedException;
-use Magento\Framework\Serialize\SerializerInterface;
 use Magento\Framework\Stdlib\DateTime\DateTime;
+use MageStack\ApiIntegration\Model\Api\Resilience\IdempotencyKeyResolver;
 
 class RecordManager
 {
     /**
      * @param ApiRetryFactory $apiRetryFactory
      * @param ApiRetryRepositoryInterface $apiRetryRepository
-     * @param SerializerInterface $serializer
      * @param DateTime $dateTime
      */
     public function __construct(
         private readonly ApiRetryFactory $apiRetryFactory,
         private readonly ApiRetryRepositoryInterface $apiRetryRepository,
-        private readonly SerializerInterface $serializer,
+        private readonly IdempotencyKeyResolver $idempotencyKeyResolver,
         private readonly DateTime $dateTime
-    ) {
-    }
+    ) {}
 
     /**
      * Save a retry record.
@@ -65,19 +63,31 @@ class RecordManager
     ): int {
         $retryId = $apiRequest->getRetryId();
 
+        $idempotency = null;
+
+        if ($this->idempotencyKeyResolver->isExists($apiRequest) && $apiRequest->getAttempt() === 0) {
+            $idempotencyKey = $this->idempotencyKeyResolver->getKey($apiRequest);
+            $headers = $apiRequest->getHeaders();
+            $idempotency = $headers[$idempotencyKey];
+        }
+
         $apiRetry = $this->apiRetryFactory->create()
             ->setApiCode($apiRequest->getApiCode())
             ->setWebsiteCode($apiRequest->getWebsiteCode())
             ->setEndpointCode($apiRequest->getEndpointCode())
-            ->setHeaders($this->serializeContext($apiRequest->getContextHeaders()))
-            ->setBody($this->serializeContext($apiRequest->getContextBody()))
-            ->setQuery($this->serializeContext($apiRequest->getContextQuery()))
-            ->setUriParams($this->serializeContext($apiRequest->getContextUriParams()))
+            ->setHeaders($apiRequest->getContextHeaders())
+            ->setBody($apiRequest->getContextBody())
+            ->setQuery($apiRequest->getContextQuery())
+            ->setUriParams($apiRequest->getContextUriParams())
             ->setAttempt($apiRequest->getAttempt() + 1)
             ->setApplyAuth($apiRequest->shouldApplyAuth())
             ->setNextRetryAt($nextRetryAt)
             ->setIsInQueue(false)
             ->setIsMaxAttemptExceeded(false);
+
+        if ($idempotency) {
+            $apiRetry->setIdempotencyKey($idempotency);
+        }
 
         if ($retryId !== null) {
             $updated = $this->apiRetryRepository->atomicUpdate(
@@ -211,25 +221,5 @@ class RecordManager
             $retryId,
             $apiRequest->getAttempt()
         );
-    }
-
-    /**
-     * Serialize retry request context.
-     *
-     * @param array<mixed> $context
-     * @return string
-     * @throws LocalizedException
-     */
-    private function serializeContext(array $context): string
-    {
-        $serialized = $this->serializer->serialize($context);
-
-        if (!is_string($serialized)) {
-            throw new LocalizedException(
-                __('Unable to serialize retry request context.')
-            );
-        }
-
-        return $serialized;
     }
 }
