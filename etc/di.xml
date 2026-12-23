@@ -86,13 +86,29 @@
             <argument name="cache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationAuth</argument>
         </arguments>
     </virtualType>
-    
-    <type name="MageStack\ApiIntegration\Model\Cache\ApiConfigurationCache">
+
+    <virtualType name="MageStack\ApiIntegration\Model\Cache\Resilience" type="MageStack\ApiIntegration\Model\Cache\ConfigurationValueCache">
         <arguments>
-            <argument name="configurationValueCache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\ConfigValueCache</argument>
-            <argument name="authValueCache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\AuthValueCache</argument>
+            <argument name="cache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationResilience</argument>
         </arguments>
-    </type>
+    </virtualType>
+
+    <virtualType name="MageStack\ApiIntegration\Model\Cache\ApiResponse" type="MageStack\ApiIntegration\Model\Cache\ConfigurationValueCache">
+        <arguments>
+            <argument name="cache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationResponse</argument>
+        </arguments>
+    </virtualType>
+    
+    <type name="MageStack\ApiIntegration\Model\Cache\ApiConfigCache">
+    <arguments>
+        <argument name="configurationCache" xsi:type="object">
+            MageStack\ApiIntegration\Model\Cache\ConfigValueCache
+        </argument>
+        <argument name="authValueCache" xsi:type="object">
+            MageStack\ApiIntegration\Model\Cache\AuthValueCache
+        </argument>
+    </arguments>
+</type>
     <type name="MageStack\ApiIntegration\Model\Cache\EndpointConfigurationCache">
         <arguments>
             <argument name="configurationValueCache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\ConfigValueCache</argument>
@@ -184,4 +200,156 @@
     <!-- Service contract implementations -->
     <preference for="MageStack\ApiIntegration\Api\ApiServiceInterface" type="MageStack\ApiIntegration\Model\ApiService"/>
     <preference for="MageStack\ApiIntegration\Api\ApiRequestInterface" type="MageStack\ApiIntegration\Model\ApiRequest"/>
+
+    <type name="MageStack\ApiIntegration\Model\ApiIntegrationConfig\EndpointConfigurationResolver">
+        <arguments>
+            <argument name="sectionResolvers" xsi:type="array">
+                <item name="timeout" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\EndpointConfigurationResolver\Section\TimeoutSectionResolver</item>
+                <item name="cache" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\EndpointConfigurationResolver\Section\CacheSectionResolver</item>
+                <item name="retry" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\EndpointConfigurationResolver\Section\RetrySectionResolver</item>
+                <item name="log" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\EndpointConfigurationResolver\Section\LogSectionResolver</item>
+                <item name="processor" xsi:type="object">MageStack\ApiIntegration\Model\ApiIntegrationConfig\EndpointConfigurationResolver\Section\ProcessorSectionResolver</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- Sensitive data fields to redact from logs -->
+    <type name="MageStack\ApiIntegration\Model\Api\Log\Sanitizer">
+        <arguments>
+            <argument name="sensitiveFields" xsi:type="array">
+                <!-- Authentication and authorization -->
+                <item name="authorization" xsi:type="string">authorization</item>
+                <item name="proxy_authorization" xsi:type="string">proxy-authorization</item>
+                <item name="www_authenticate" xsi:type="string">www-authenticate</item>
+                <item name="x_api_key" xsi:type="string">x-api-key</item>
+                <item name="api_key" xsi:type="string">api_key</item>
+                <item name="apikey" xsi:type="string">apikey</item>
+                <item name="access_token" xsi:type="string">access_token</item>
+                <item name="refresh_token" xsi:type="string">refresh_token</item>
+                <item name="id_token" xsi:type="string">id_token</item>
+                <item name="bearer_token" xsi:type="string">bearer_token</item>
+                <item name="token" xsi:type="string">token</item>
+                <item name="token_type" xsi:type="string">token_type</item>
+                <item name="client_secret" xsi:type="string">client_secret</item>
+                <item name="client_id" xsi:type="string">client_id</item>
+                <item name="client_password" xsi:type="string">client_password</item>
+                <item name="password" xsi:type="string">password</item>
+                <item name="current_password" xsi:type="string">current_password</item>
+                <item name="new_password" xsi:type="string">new_password</item>
+                <item name="secret" xsi:type="string">secret</item>
+                <item name="private_key" xsi:type="string">private_key</item>
+                <item name="public_key" xsi:type="string">public_key</item>
+                <item name="signature" xsi:type="string">signature</item>
+                <item name="hmac" xsi:type="string">hmac</item>
+                <item name="otp" xsi:type="string">otp</item>
+                <item name="one_time_password" xsi:type="string">one_time_password</item>
+                <item name="verification_code" xsi:type="string">verification_code</item>
+                <item name="mfa_code" xsi:type="string">mfa_code</item>
+
+                <!-- Cookies and sessions -->
+                <item name="cookie" xsi:type="string">cookie</item>
+                <item name="cookies" xsi:type="string">cookies</item>
+                <item name="set_cookie" xsi:type="string">set-cookie</item>
+                <item name="session" xsi:type="string">session</item>
+                <item name="session_id" xsi:type="string">session_id</item>
+                <item name="sessionid" xsi:type="string">sessionid</item>
+                <item name="session_token" xsi:type="string">session_token</item>
+                <item name="phpsessid" xsi:type="string">PHPSESSID</item>
+                <item name="form_key" xsi:type="string">form_key</item>
+                <item name="csrf_token" xsi:type="string">csrf_token</item>
+                <item name="xsrf_token" xsi:type="string">xsrf_token</item>
+                <item name="nonce" xsi:type="string">nonce</item>
+
+                <!-- Customer identity and contact information -->
+                <item name="email" xsi:type="string">email</item>
+                <item name="email_address" xsi:type="string">email_address</item>
+                <item name="phone" xsi:type="string">phone</item>
+                <item name="telephone" xsi:type="string">telephone</item>
+                <item name="mobile" xsi:type="string">mobile</item>
+                <item name="mobile_number" xsi:type="string">mobile_number</item>
+                <item name="first_name" xsi:type="string">first_name</item>
+                <item name="firstname" xsi:type="string">firstname</item>
+                <item name="last_name" xsi:type="string">last_name</item>
+                <item name="lastname" xsi:type="string">lastname</item>
+                <item name="middle_name" xsi:type="string">middle_name</item>
+                <item name="middlename" xsi:type="string">middlename</item>
+                <item name="full_name" xsi:type="string">full_name</item>
+                <item name="name" xsi:type="string">name</item>
+                <item name="date_of_birth" xsi:type="string">date_of_birth</item>
+                <item name="dob" xsi:type="string">dob</item>
+                <item name="gender" xsi:type="string">gender</item>
+                <item name="customer_id" xsi:type="string">customer_id</item>
+                <item name="customer_number" xsi:type="string">customer_number</item>
+                <item name="customer_reference" xsi:type="string">customer_reference</item>
+
+                <!-- Address and personal identification -->
+                <item name="street" xsi:type="string">street</item>
+                <item name="street_address" xsi:type="string">street_address</item>
+                <item name="address" xsi:type="string">address</item>
+                <item name="address_line_1" xsi:type="string">address_line_1</item>
+                <item name="address_line_2" xsi:type="string">address_line_2</item>
+                <item name="city" xsi:type="string">city</item>
+                <item name="postcode" xsi:type="string">postcode</item>
+                <item name="postal_code" xsi:type="string">postal_code</item>
+                <item name="zip" xsi:type="string">zip</item>
+                <item name="zip_code" xsi:type="string">zip_code</item>
+                <item name="tax_id" xsi:type="string">tax_id</item>
+                <item name="vat_number" xsi:type="string">vat_number</item>
+                <item name="national_id" xsi:type="string">national_id</item>
+                <item name="government_id" xsi:type="string">government_id</item>
+                <item name="passport_number" xsi:type="string">passport_number</item>
+                <item name="social_security_number" xsi:type="string">social_security_number</item>
+                <item name="ssn" xsi:type="string">ssn</item>
+
+                <!-- Payment card information -->
+                <item name="card_number" xsi:type="string">card_number</item>
+                <item name="cardnumber" xsi:type="string">cardnumber</item>
+                <item name="pan" xsi:type="string">pan</item>
+                <item name="primary_account_number" xsi:type="string">primary_account_number</item>
+                <item name="card_cvv" xsi:type="string">card_cvv</item>
+                <item name="cvv" xsi:type="string">cvv</item>
+                <item name="cvc" xsi:type="string">cvc</item>
+                <item name="cvc2" xsi:type="string">cvc2</item>
+                <item name="security_code" xsi:type="string">security_code</item>
+                <item name="card_expiry" xsi:type="string">card_expiry</item>
+                <item name="expiry_date" xsi:type="string">expiry_date</item>
+                <item name="expiration_date" xsi:type="string">expiration_date</item>
+                <item name="exp_month" xsi:type="string">exp_month</item>
+                <item name="exp_year" xsi:type="string">exp_year</item>
+                <item name="card_holder" xsi:type="string">card_holder</item>
+                <item name="cardholder_name" xsi:type="string">cardholder_name</item>
+                <item name="iban" xsi:type="string">iban</item>
+                <item name="bic" xsi:type="string">bic</item>
+                <item name="swift" xsi:type="string">swift</item>
+                <item name="bank_account_number" xsi:type="string">bank_account_number</item>
+                <item name="routing_number" xsi:type="string">routing_number</item>
+                <item name="account_number" xsi:type="string">account_number</item>
+
+                <!-- Payment gateway tokens and references -->
+                <item name="payment_token" xsi:type="string">payment_token</item>
+                <item name="payment_method_token" xsi:type="string">payment_method_token</item>
+                <item name="payment_data" xsi:type="string">payment_data</item>
+                <item name="payment_details" xsi:type="string">payment_details</item>
+                <item name="payment_nonce" xsi:type="string">payment_nonce</item>
+                <item name="vault_token" xsi:type="string">vault_token</item>
+                <item name="stored_payment_method_id" xsi:type="string">stored_payment_method_id</item>
+                <item name="cryptogram" xsi:type="string">cryptogram</item>
+                <item name="eci" xsi:type="string">eci</item>
+                <item name="three_ds_data" xsi:type="string">three_ds_data</item>
+                <item name="three_ds_token" xsi:type="string">three_ds_token</item>
+                <item name="payer_authentication" xsi:type="string">payer_authentication</item>
+
+                <!-- Device and tracking identifiers -->
+                <item name="device_id" xsi:type="string">device_id</item>
+                <item name="fingerprint" xsi:type="string">fingerprint</item>
+                <item name="ip_address" xsi:type="string">ip_address</item>
+                <item name="remote_addr" xsi:type="string">remote_addr</item>
+                <item name="user_agent" xsi:type="string">user_agent</item>
+
+                <!-- Magento-specific -->
+                <item name="customer_token" xsi:type="string">customer_token</item>
+                <item name="admin_token" xsi:type="string">admin_token</item>
+            </argument>
+        </arguments>
+    </type>
 </config>

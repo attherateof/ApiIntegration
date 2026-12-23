@@ -1,12 +1,13 @@
 <?php
 
 /**
- * MageStack
+ * Copyright (c) MageStack
  *
- * @category MageStack
- * @package  MageStack_ApiIntegration
- * @author   MageStack
- * @license  MIT
+ * @category  MageStack
+ * @package   MageStack_ApiIntegration
+ * @author    Amit Biswas <amit.biswas.webdeveloper@gmail.com>
+ * @license   MIT
+ * @link      https://github.com/yourusername/SampleModule
  */
 
 declare(strict_types=1);
@@ -14,12 +15,18 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Model\Cache;
 
 use InvalidArgumentException;
-use Magento\Framework\Exception\LocalizedException;
 use MageStack\ApiIntegration\Model\ApiIntegrationConfig\EndpointConfigurationResolver;
+use MageStack\ApiIntegration\Model\Cache\Endpoint\EndpointCacheKeyBuilder;
+use MageStack\ApiIntegration\Model\Cache\Endpoint\EndpointConfigurationInputValidator;
 use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationConfig;
+use Magento\Framework\Exception\LocalizedException;
 
 /**
- * Caches resolved endpoint configuration values.
+ * Caches resolved endpoint configuration values;
+ *
+ * Class EndpointConfigurationCache
+ *
+ * @namespace MageStack\ApiIntegration\Model\Cache
  */
 class EndpointConfigurationCache
 {
@@ -28,9 +35,9 @@ class EndpointConfigurationCache
     public function __construct(
         private readonly ConfigurationValueCache $configurationValueCache,
         private readonly EndpointConfigurationResolver $endpointConfigurationResolver,
-        private readonly ApiConfigurationCache $apiConfigurationCache
-    ) {
-    }
+        private readonly EndpointConfigurationInputValidator $inputValidator,
+        private readonly EndpointCacheKeyBuilder $keyBuilder
+    ) {}
 
     /**
      * Retrieve an endpoint configuration value, resolving and caching the full
@@ -45,48 +52,42 @@ class EndpointConfigurationCache
         string $endpointCode,
         string $relativePath
     ): mixed {
-        $this->validateIdentifiers($apiCode, $websiteCode, $endpointCode);
-        $this->validateRelativePath($relativePath);
+        $this->inputValidator->validate($apiCode, $websiteCode, $endpointCode, $relativePath);
 
-        $namespace = $this->getEndpointCacheNamespace($apiCode, $websiteCode, $endpointCode);
-        $normalizedPath = $this->normalizeRelativePath($relativePath);
-        $cacheKey = $this->getEndpointCacheKey($namespace, $normalizedPath);
-        $cachedValue = $this->configurationValueCache->load($cacheKey);
+        $namespace = $this->keyBuilder->buildNamespace($apiCode, $websiteCode, $endpointCode);
+        $property = $this->keyBuilder->normalizePath($relativePath);
+
+        $cachedValue = $this->configurationValueCache->load(
+            $this->keyBuilder->buildKey($namespace, $property)
+        );
 
         if ($cachedValue['hit']) {
             return $cachedValue['value'];
         }
 
-        $configuration = $this->endpointConfigurationResolver->resolve(
-            $apiCode,
-            $websiteCode,
-            $endpointCode,
-            fn(): ?string => $this->apiConfigurationCache->getBaseUrl($apiCode, $websiteCode)
-        );
+        $configuration = $this->resolveConfiguration($apiCode, $websiteCode, $endpointCode);
 
-        if (!array_key_exists($normalizedPath, $configuration)) {
+        if (!array_key_exists($property, $configuration)) {
             throw new InvalidArgumentException(
                 sprintf(
-                    'Configuration property "%s" does not exist for endpoint "%s".',
+                    'Configuration property "%s" does not exist for endpoint "%s/%s/%s".',
                     $relativePath,
-                    $namespace
+                    $apiCode,
+                    $websiteCode,
+                    $endpointCode
                 )
             );
         }
 
-        foreach ($configuration as $configurationPath => $value) {
-            $this->configurationValueCache->save(
-                $this->getEndpointCacheKey($namespace, $configurationPath),
-                $value,
-                [self::CACHE_TAG]
-            );
-        }
+        $this->store($namespace, $configuration);
 
-        return $configuration[$normalizedPath];
+        return $configuration[$property];
     }
 
     /**
      * Check whether an endpoint configuration value exists in cache.
+     *
+     * @throws InvalidArgumentException
      */
     public function isCached(
         string $apiCode,
@@ -94,61 +95,38 @@ class EndpointConfigurationCache
         string $endpointCode,
         string $relativePath
     ): bool {
-        $this->validateIdentifiers($apiCode, $websiteCode, $endpointCode);
-        $this->validateRelativePath($relativePath);
+        $this->inputValidator->validate($apiCode, $websiteCode, $endpointCode, $relativePath);
 
-        $namespace = $this->getEndpointCacheNamespace($apiCode, $websiteCode, $endpointCode);
-        $cacheKey = $this->getEndpointCacheKey(
-            $namespace,
-            $this->normalizeRelativePath($relativePath)
+        $namespace = $this->keyBuilder->buildNamespace($apiCode, $websiteCode, $endpointCode);
+
+        return $this->configurationValueCache->isCached(
+            $this->keyBuilder->buildKey($namespace, $this->keyBuilder->normalizePath($relativePath))
         );
-
-        return $this->configurationValueCache->isCached($cacheKey);
     }
 
-    private function validateIdentifiers(
-        string $apiCode,
-        string $websiteCode,
-        string $endpointCode
-    ): void {
-        $identifiers = [
-            'API code' => $apiCode,
-            'Website code' => $websiteCode,
-            'Endpoint code' => $endpointCode
-        ];
-
-        foreach ($identifiers as $label => $value) {
-            if ($value === '' || !preg_match('/^[a-zA-Z0-9_-]+$/', $value)) {
-                throw new InvalidArgumentException(sprintf('Invalid %s: %s', $label, $value));
-            }
-        }
-    }
-
-    private function getEndpointCacheNamespace(
-        string $apiCode,
-        string $websiteCode,
-        string $endpointCode
-    ): string {
-        return strtolower(implode('_', [$apiCode, $websiteCode, $endpointCode]));
-    }
-
-    private function getEndpointCacheKey(string $namespace, string $relativePath): string
+    /**
+     * @return array<string, mixed>
+     * @throws InvalidArgumentException
+     */
+    private function resolveConfiguration(string $apiCode, string $websiteCode, string $endpointCode): array
     {
-        return strtolower($namespace . '_' . $relativePath);
+        return $this->endpointConfigurationResolver->resolve(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
     }
 
-    private function normalizeRelativePath(string $relativePath): string
+    /**
+     * @param array<string, mixed> $configuration
+     */
+    private function store(string $namespace, array $configuration): void
     {
-        return str_replace('.', '_', $relativePath);
-    }
-
-    private function validateRelativePath(string $relativePath): void
-    {
-        if ($relativePath === ''
-            || !preg_match('/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/', $relativePath)
-        ) {
-            throw new InvalidArgumentException(
-                sprintf('Invalid configuration relative path: %s', $relativePath)
+        foreach ($configuration as $property => $value) {
+            $this->configurationValueCache->save(
+                $this->keyBuilder->buildKey($namespace, (string) $property),
+                $value,
+                [self::CACHE_TAG]
             );
         }
     }

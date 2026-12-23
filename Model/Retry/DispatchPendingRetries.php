@@ -22,6 +22,7 @@ use Magento\Framework\Api\SortOrderBuilder;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use MageStack\ApiIntegration\Model\Retry\Queue\Publisher;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 class DispatchPendingRetries
 {
@@ -36,55 +37,12 @@ class DispatchPendingRetries
         private readonly DateTime $dateTime,
         private readonly Publisher $publisher,
         private readonly LoggerInterface $logger
-    ) {
-    }
+    ) {}
 
     /**
      * Fetch and dispatch pending retry requests.
      */
     public function execute(): void
-    {
-        $items = $this->apiRetryRepository
-            ->getList($this->buildSearchCriteria())
-            ->getItems();
-
-        if ($items === []) {
-            return;
-        }
-
-        $this->logger->info(
-            '[MageStack][ApiRetry] Pending retry requests fetched.',
-            ['count' => count($items)]
-        );
-
-        foreach ($items as $apiRetry) {
-            $this->dispatch($apiRetry);
-        }
-    }
-
-    private function dispatch(ApiRetryInterface $apiRetry): void
-    {
-        try {
-            $this->publisher->publish($apiRetry);
-            $this->logger->info(
-                '[MageStack][ApiRetry] Retry dispatched.',
-                [
-                    'retry_id' => $apiRetry->getEntityId()
-                ]
-            );
-        } catch (\Throwable $th) {
-            $this->logger->error(
-                '[MageStack][ApiRetry] Failed to dispatch retry request.',
-                [
-                    'retry_id' => $apiRetry->getEntityId(),
-                    'error_message' => $th->getMessage(),
-                    'stack_trace' => $th->getTraceAsString()
-                ]
-            );
-        }
-    }
-
-    private function buildSearchCriteria(): SearchCriteria
     {
         $currentTimestamp = $this->dateTime->gmtTimestamp();
 
@@ -98,6 +56,65 @@ class DispatchPendingRetries
             $currentTimestamp
         );
 
+        $this->dispatchPendingRetries($dueFrom, $dueTo);
+    }
+
+    /**
+     * Fetch and dispatch pending retries recursively.
+     */
+    private function dispatchPendingRetries(
+        string $dueFrom,
+        string $dueTo,
+        int $lastEntityId = 0
+    ): void {
+        $items = $this->apiRetryRepository
+            ->getList($this->buildSearchCriteria($dueFrom, $dueTo, $lastEntityId))
+            ->getItems();
+
+        if ($items === []) {
+            return;
+        }
+
+        $this->logger->info(
+            '[MageStack][ApiRetry] Pending retry requests fetched.',
+            ['count' => count($items)]
+        );
+
+        foreach ($items as $apiRetry) {
+            $lastEntityId = (int) $apiRetry->getEntityId();
+
+            $this->dispatch($apiRetry);
+        }
+
+        $this->dispatchPendingRetries($dueFrom, $dueTo, $lastEntityId);
+    }
+
+    private function dispatch(ApiRetryInterface $apiRetry): void
+    {
+        try {
+            $this->publisher->publish($apiRetry);
+
+            $this->logger->info(
+                '[MageStack][ApiRetry] Retry dispatched.',
+                ['retry_id' => $apiRetry->getEntityId()]
+            );
+        } catch (Throwable $exception) {
+            $this->logger->error(
+                '[MageStack][ApiRetry] Failed to dispatch retry request.',
+                [
+                    'retry_id' => $apiRetry->getEntityId(),
+                    'error_message' => $exception->getMessage(),
+                    'stack_trace' => $exception->getTraceAsString()
+                ]
+            );
+        }
+    }
+
+    private function buildSearchCriteria(
+        string $dueFrom,
+        string $dueTo,
+        int $lastEntityId
+    ): SearchCriteria {
         $sortOrder = $this->sortOrderBuilder
             ->setField(ApiRetryInterface::ENTITY_ID)
             ->setAscendingDirection()
@@ -108,6 +125,7 @@ class DispatchPendingRetries
             ->addFilter(ApiRetryInterface::NEXT_RETRY_AT, $dueTo, 'lteq')
             ->addFilter(ApiRetryInterface::IS_MAX_ATTEMPT_EXCEEDED, 0, 'eq')
             ->addFilter(ApiRetryInterface::IS_IN_QUEUE, 0, 'eq')
+            ->addFilter(ApiRetryInterface::ENTITY_ID, $lastEntityId, 'gt')
             ->setSortOrders([$sortOrder])
             ->setPageSize(self::BATCH_SIZE)
             ->create();

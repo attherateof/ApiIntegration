@@ -1,130 +1,113 @@
 <?php
 
+/**
+ * Copyright (c) MageStack
+ *
+ * @category  MageStack
+ * @package   MageStack_ApiIntegration
+ * @author    Amit Biswas <amit.biswas.webdeveloper@gmail.com>
+ * @license   MIT
+ * @link      https://github.com/yourusername/SampleModule
+ */
+
 declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Api;
 
+use MageStack\ApiIntegration\Api\ApiRequestInterface;
+use MageStack\ApiIntegration\Model\Api\Log\Sanitizer;
+use MageStack\ApiIntegration\Model\ApiConfigService;
 use Psr\Log\LoggerInterface;
 
+/**
+ * Logs API exchanges as the endpoint config allows;
+ *
+ * Class Log
+ *
+ * @namespace MageStack\ApiIntegration\Model\Api
+ */
 class Log
 {
-    private const SENSITIVE_FIELDS = [
-        'authorization',
-        'proxy-authorization',
-        'x-api-key',
-        'api_key',
-        'apikey',
-        'access_token',
-        'refresh_token',
-        'client_secret',
-        'client_password',
-        'password',
-        'secret',
-        'token',
-        'cookie',
-        'set-cookie',
-        'email',
-        'image',
-        'name',
-        'first_name',
-        'last_name'
-    ];
-
     public function __construct(
-        private readonly LoggerInterface $logger
-    ) {
-    }
+        private readonly LoggerInterface $logger,
+        private readonly ApiConfigService $apiConfigService,
+        private readonly Sanitizer $sanitizer
+    ) {}
 
-    public function logRequest(string $apiCallId, array $request): void
+    /**
+     * @param array<string, mixed> $request method, timeout and url
+     */
+    public function logRequest(ApiRequestInterface $apiRequest, string $apiCallId, array $request): void
     {
-        $this->write('API REQUEST', $apiCallId, $request);
+        $context = $this->getContext($apiRequest);
+        $endpoint = array_values($context);
+        $canLogUrl = $this->apiConfigService->isEndpointRequestUrlLogged(...$endpoint);
+        $canLogHeaders = $this->apiConfigService->isEndpointRequestHeadersLogged(...$endpoint);
+        $canLogBody = $this->apiConfigService->isEndpointRequestPayloadLogged(...$endpoint);
+        $canLogQuery = $this->apiConfigService->isEndpointRequestQueryLogged(...$endpoint);
+
+        $this->write('Request', $apiCallId, $context + [
+            'method' => $request['method'] ?? null,
+            'timeout' => $request['timeout'] ?? null,
+            'url' => $canLogUrl ? ($request['url'] ?? null) : null,
+            'query' => $canLogQuery ? $apiRequest->getQuery() : null,
+            'header' => $canLogHeaders ? $apiRequest->getHeaders() : null,
+            'body' => $canLogBody ? $apiRequest->getBody() : null,
+        ]);
     }
 
-    public function logResponse(string $apiCallId, array $response): void
+    /**
+     * @param array<string, mixed> $response status_code, duration_ms, headers and body
+     */
+    public function logResponse(ApiRequestInterface $apiRequest, string $apiCallId, array $response): void
     {
-        $this->write('API RESPONSE', $apiCallId, $response);
+        $context = $this->getContext($apiRequest);
+        $endpoint = array_values($context);
+        $canLogHeaders = $this->apiConfigService->isEndpointResponseHeadersLogged(...$endpoint);
+        $canLogRaw = $this->apiConfigService->isEndpointResponseRawLogged(...$endpoint);
+
+        $this->write('Response', $apiCallId, $context + [
+            'status_code' => $response['status_code'] ?? null,
+            'duration_ms' => $response['duration_ms'] ?? null,
+            'headers' => $canLogHeaders ? ($response['headers'] ?? null) : null,
+            'raw_body' => $canLogRaw ? ($response['body'] ?? null) : null,
+        ]);
     }
 
-    private function write(
-        string $type,
-        string $apiCallId,
-        array $data
-    ): void {
-        $payload = [
-            'api_call_id' => $apiCallId,
-            'type' => $type,
-            'timestamp' => date('c'),
-            'data' => $this->sanitize($data),
+    /**
+     * Failures are always logged.
+     *
+     * @param array<string, mixed> $failure duration_ms and exception
+     */
+    public function logFailure(ApiRequestInterface $apiRequest, string $apiCallId, array $failure): void
+    {
+        $exception = $failure['exception'] ?? [];
+
+        $this->write('Failure', $apiCallId, $this->getContext($apiRequest) + [
+            'duration_ms' => $failure['duration_ms'] ?? null,
+            'error_message' => $exception['message'] ?? null,
+            'stack_trace' => $exception['stack_trace'] ?? null,
+            'exception' => array_diff_key($exception, ['message' => true, 'stack_trace' => true]),
+        ]);
+    }
+
+    /**
+     * @return array{api_code: string, website: string, endpoint: string}
+     */
+    private function getContext(ApiRequestInterface $apiRequest): array
+    {
+        return [
+            'api_code' => $apiRequest->getApiCode(),
+            'website' => $apiRequest->getWebsiteCode(),
+            'endpoint' => $apiRequest->getEndpointCode(),
         ];
+    }
 
+    private function write(string $type, string $apiCallId, array $data): void
+    {
         $this->logger->info(
-            json_encode(
-                $payload,
-                JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR
-            ) ?: 'Unable to encode API log.'
+            sprintf('[MageStack][ApiIntegration][%s]', $type),
+            ['api_call_id' => $apiCallId] + $this->sanitizer->sanitize($data)
         );
-    }
-
-    private function sanitize(mixed $data, ?string $key = null): mixed
-    {
-        if ($key !== null && $this->isSensitive($key)) {
-            return '********';
-        }
-
-        if (is_array($data)) {
-            $sanitized = [];
-
-            foreach ($data as $field => $value) {
-                $sanitized[$field] = $this->sanitize(
-                    $value,
-                    (string)$field
-                );
-            }
-
-            return $sanitized;
-        }
-
-        if (is_string($data)) {
-            return $this->sanitizeString($data);
-        }
-
-        return $data;
-    }
-
-    private function isSensitive(string $key): bool
-    {
-        $normalizedKey = strtolower(
-            str_replace(['-', ' '], '_', $key)
-        );
-
-        foreach (self::SENSITIVE_FIELDS as $field) {
-            if ($normalizedKey === $field
-                || str_contains($normalizedKey, $field)
-            ) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function sanitizeString(string $value): string
-    {
-        // Sanitize JSON string bodies recursively.
-        $decoded = json_decode($value, true);
-
-        if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
-            return json_encode(
-                $this->sanitize($decoded),
-                JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR
-            ) ?: $value;
-        }
-
-        // Sanitize common sensitive key=value patterns in raw strings.
-        return preg_replace(
-            '/((?:access_token|refresh_token|client_secret|api_key|apikey|password|secret|token|authorization)=)[^&\s]*/i',
-            '$1********',
-            $value
-        ) ?? $value;
     }
 }

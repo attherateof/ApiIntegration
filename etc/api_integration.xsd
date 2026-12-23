@@ -233,7 +233,30 @@
         <xs:attribute name="honor_retry_after" type="xs:boolean" use="optional"/>
         <xs:attribute name="max_block_seconds" type="xs:positiveInteger" use="optional"/>
     </xs:complexType>
+    <!-- Logging configuration -->
+    <xs:complexType name="logType">
+        <xs:sequence>
+            <xs:element name="request" type="requestLogType" minOccurs="0"/>
+            <xs:element name="response" type="responseLogType" minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
 
+    <xs:complexType name="requestLogType">
+        <xs:sequence>
+            <xs:element name="payload" type="xs:boolean" minOccurs="0" default="false"/>
+            <xs:element name="headers" type="xs:boolean" minOccurs="0" default="false"/>
+            <xs:element name="url" type="xs:boolean" minOccurs="0" default="false"/>
+            <xs:element name="query" type="xs:boolean" minOccurs="0" default="false"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="responseLogType">
+        <xs:sequence>
+            <xs:element name="headers" type="xs:boolean" minOccurs="0" default="false"/>
+            <xs:element name="raw" type="xs:boolean" minOccurs="0" default="false"/>
+        </xs:sequence>
+    </xs:complexType>
+    <!-- Logging configuration -->
     <xs:complexType name="endpointsType">
         <xs:sequence>
             <xs:element name="endpoint" type="endpointType" maxOccurs="unbounded"/>
@@ -244,11 +267,13 @@
             <xs:element name="cache" type="cacheType" minOccurs="0"/>
             <xs:element name="retry" type="retryType" minOccurs="0"/>
             <xs:element name="idempotency" type="idempotencyType" minOccurs="0"/>
+            <xs:element name="log" type="logType" minOccurs="0"/>
             <xs:element name="request_builder" type="xs:string" minOccurs="0"/>
             <xs:element name="request_validator" type="xs:string" minOccurs="0"/>
             <xs:element name="response_handler" type="xs:string" minOccurs="0"/>
             <xs:element name="response_validator" type="xs:string" minOccurs="0"/>
         </xs:sequence>
+
         <xs:attribute name="id" type="configIdentifierType" use="required"/>
         <xs:attribute name="path" type="xs:string" use="required"/>
         <xs:attribute name="method" type="httpMethodType" use="optional" default="GET"/>

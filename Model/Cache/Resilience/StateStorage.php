@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Cache\Resilience;
 
-use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationConfig;
+use MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationResilience;
 use Magento\Framework\Lock\LockManagerInterface;
 use Magento\Framework\Serialize\SerializerInterface;
 use Psr\Log\LoggerInterface;
@@ -18,7 +18,7 @@ class StateStorage
     private const LOCK_TIMEOUT = 10;
 
     public function __construct(
-        private readonly ApiIntegrationConfig $cache,
+        private readonly ApiIntegrationResilience $cache,
         private readonly SerializerInterface $serializer,
         private readonly LockManagerInterface $lockManager,
         private readonly LoggerInterface $logger

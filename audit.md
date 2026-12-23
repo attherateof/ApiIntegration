@@ -10,12 +10,6 @@ The module has a clear request-object entry point and useful Magento extension s
 
 ## Findings
 
-### P1 - Retry poller can permanently miss due records
-
-[`Model/Retry/DispatchPendingRetries.php`](./Model/Retry/DispatchPendingRetries.php#L28) fetches at most 100 records and filters `next_retry_at` to the rolling interval from `now - 60 seconds` through `now` ([lines 86-111](./Model/Retry/DispatchPendingRetries.php#L86)). There is no pagination loop. If more than 100 retries become due in that interval, later records fall outside the interval on the next cron run. A delayed cron can similarly skip records older than 60 seconds.
-
-**Recommendation:** Select all eligible records with `next_retry_at <= now`, paginate until drained, and atomically claim each record. Add recovery for records claimed before a failed broker publish.
-
 ### P1 - HTTP logs can expose secrets and personal data
 
 [`Model/Api/Http/Client.php`](./Model/Api/Http/Client.php#L61) logs the request URL, query, headers, and body; it also logs full response headers and body/data ([lines 108-132](./Model/Api/Http/Client.php#L108)). [`Model/Api/Log.php`](./Model/Api/Log.php#L111) redacts selected JSON keys and a small set of raw `key=value` patterns, but does not reliably sanitize arbitrary text, unrecognized secret field names, URL userinfo, or secrets embedded in exception messages. Payload size is also unbounded.

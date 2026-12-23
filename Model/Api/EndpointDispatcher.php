@@ -19,32 +19,19 @@ class EndpointDispatcher
         private readonly HttpRequestSender $requestSender,
         private readonly ResponseOutcomeRecorder $outcomeRecorder,
         private readonly ScheduleRetry $scheduleRetry
-    ) {}
+    ) {
+    }
 
     /**
-     * @param array<string, mixed> $request
-     * @param array<string, mixed> $context
      * @return array{status_code: int, headers: array<string, mixed>, body: string, data: mixed}
+     * @throws \Throwable
      */
-    public function dispatch(
-        ApiRequestInterface $apiRequest,
-        string $method,
-    ): array {
+    public function dispatch(ApiRequestInterface $apiRequest, string $method): array
+    {
+        $this->assertCallAllowed($apiRequest);
+
         try {
-            $this->circuitBreaker->assertCallPermitted(
-                $apiRequest->getApiCode(),
-                $apiRequest->getWebsiteCode()
-            );
-
-            $this->rateLimiter->acquire(
-                $apiRequest->getApiCode(),
-                $apiRequest->getWebsiteCode()
-            );
-
-            $response = $this->requestSender->send(
-                $apiRequest,
-                $method
-            );
+            $response = $this->requestSender->send($apiRequest, $method);
         } catch (\Throwable $th) {
             // Do not log the exception message: it may contain a credential-bearing URL.
             $this->circuitBreaker->recordFailure(
@@ -53,25 +40,46 @@ class EndpointDispatcher
                 $th::class
             );
 
-            $this->scheduleRetry->execute(
-                $apiRequest,
-                [] // empty response means transport/circuit_break/rate_limiter failiure
-            );
+            $this->scheduleRetry->execute($apiRequest, []); // empty response means transport failure
 
             throw $th;
         }
 
-        $this->outcomeRecorder->record(
-            $apiRequest->getApiCode(),
-            $apiRequest->getWebsiteCode(),
-            $response
-        );
-
-        $this->scheduleRetry->execute(
-            $apiRequest,
-            $response
-        );
+        $this->outcomeRecorder->record($apiRequest->getApiCode(), $apiRequest->getWebsiteCode(), $response);
+        $this->scheduleRetry->execute($apiRequest, $response);
 
         return $response;
+    }
+
+    /**
+     * Run the circuit breaker and rate limiter guards.
+     *
+     * A rejected call never reached the API, so it must not count as an upstream failure.
+     * Recording it would reopen a half-open circuit whenever a second request is turned away.
+     *
+     * @throws \Throwable
+     */
+    private function assertCallAllowed(ApiRequestInterface $apiRequest): void
+    {
+        $apiCode = $apiRequest->getApiCode();
+        $websiteCode = $apiRequest->getWebsiteCode();
+
+        try {
+            $this->circuitBreaker->assertCallPermitted($apiCode, $websiteCode);
+        } catch (\Throwable $th) {
+            $this->scheduleRetry->execute($apiRequest, []); // empty response means circuit breaker rejection
+
+            throw $th;
+        }
+
+        try {
+            $this->rateLimiter->acquire($apiCode, $websiteCode);
+        } catch (\Throwable $th) {
+            // This request may hold the half-open probe slot but will never report back.
+            $this->circuitBreaker->releaseProbe($apiCode, $websiteCode);
+            $this->scheduleRetry->execute($apiRequest, []); // empty response means rate limiter rejection
+
+            throw $th;
+        }
     }
 }

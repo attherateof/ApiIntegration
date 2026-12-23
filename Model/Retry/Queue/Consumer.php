@@ -14,12 +14,10 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\Retry\Queue;
 
-use InvalidArgumentException;
 use MageStack\ApiIntegration\Api\ApiRequestInterfaceFactory;
 use MageStack\ApiIntegration\Api\ApiServiceInterface;
 use MageStack\ApiIntegration\Api\Data\ApiRetryInterface;
 use MageStack\ApiIntegration\Model\Retry\RecordManager;
-use Magento\Framework\Serialize\SerializerInterface;
 use MageStack\ApiIntegration\Model\Api\Resilience\IdempotencyKeyResolver;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -29,7 +27,7 @@ class Consumer
     public function __construct(
         private readonly ApiServiceInterface $apiService,
         private readonly ApiRequestInterfaceFactory $apiRequestFactory,
-        private readonly SerializerInterface $serializer,
+        private readonly RetryMessageValidator $messageValidator,
         private readonly RecordManager $retryRecordManager,
         private readonly IdempotencyKeyResolver $idempotencyResolver,
         private readonly LoggerInterface $logger
@@ -53,21 +51,7 @@ class Consumer
         $query = $retry->getQuery();
         $uriParams = $retry->getUriParams();
 
-        if (
-            $retryId === null
-            || $retryId <= 0
-            || $apiCode === null
-            || $apiCode === ''
-            || $websiteCode === null
-            || $websiteCode === ''
-            || $endpointCode === null
-            || $endpointCode === ''
-            || $attempt < 1
-            || $headers === null
-            || $body === null
-            || $query === null
-            || $uriParams === null
-        ) {
+        if (!$this->messageValidator->isValid($retry)) {
             if ($retryId !== null && $retryId > 0) {
                 $this->retryRecordManager->clearById($retryId);
             }
@@ -124,26 +108,5 @@ class Consumer
                 $this->retryRecordManager->consumedById($retryId, $attempt);
             }
         }
-    }
-
-    /**
-     * Decode a serialized request component from the stored retry record;
-     *
-     * @param string|null $value
-     * @return array<string|int, mixed>|null
-     */
-    private function decodeRequestData(?string $value): ?array
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        try {
-            $data = $this->serializer->unserialize($value);
-        } catch (InvalidArgumentException) {
-            return null;
-        }
-
-        return is_array($data) ? $data : null;
     }
 }

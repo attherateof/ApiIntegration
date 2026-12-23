@@ -19,8 +19,7 @@ class HttpRequestSender
         private readonly HttpClient $httpClient,
         private readonly AuthApplier $authApplier,
         private readonly UriParameterResolver $uriParameterResolver
-    ) {
-    }
+    ) {}
 
     /**
      * @param array<string, mixed> $request
@@ -66,12 +65,10 @@ class HttpRequestSender
         );
 
         return $this->httpClient->send(
+            $apiRequest,
             $method,
             $url,
-            $timeOut,
-            $headers,
-            $body,
-            $query
+            $timeOut
         );
     }
 }

@@ -209,38 +209,44 @@ class ShowConfig extends Command
             ],
         ]);
 
+        $requestBuilder = $this->apiConfiguration->getEndpointRequestBuilder(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
+        $requestValidator = $this->apiConfiguration->getEndpointRequestValidator(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
+
+        $responseHandler = $this->apiConfiguration->getEndpointResponseHandler(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
+
+        $responseValidator =  $this->apiConfiguration->getEndpointResponseValidator(
+            $apiCode,
+            $websiteCode,
+            $endpointCode
+        );
         $this->renderTable($output, 'Endpoint Handlers', [
             [
                 'Request Builder',
-                $this->apiConfiguration->getEndpointRequestBuilder(
-                    $apiCode,
-                    $websiteCode,
-                    $endpointCode
-                ),
+                ($requestBuilder instanceof \MageStack\ApiIntegration\Api\Api\Pool\RequestBuilderInterface) ? $requestBuilder::class : null,
             ],
             [
                 'Request Validator',
-                $this->apiConfiguration->getEndpointRequestValidator(
-                    $apiCode,
-                    $websiteCode,
-                    $endpointCode
-                ),
+                ($requestValidator instanceof \MageStack\ApiIntegration\Api\Api\Pool\RequestValidatorInterface) ? $requestValidator::class : null,
             ],
             [
                 'Response Handler',
-                $this->apiConfiguration->getEndpointResponseHandler(
-                    $apiCode,
-                    $websiteCode,
-                    $endpointCode
-                ),
+                ($responseHandler instanceof \MageStack\ApiIntegration\Api\Api\Pool\ResponseHandlerInterface) ? $responseHandler::class : null,
             ],
             [
                 'Response Validator',
-                $this->apiConfiguration->getEndpointResponseValidator(
-                    $apiCode,
-                    $websiteCode,
-                    $endpointCode
-                ),
+                ($responseValidator instanceof \MageStack\ApiIntegration\Api\Api\Pool\ResponseValidatorInterface) ? $responseValidator::class : null,
             ],
         ]);
     }
