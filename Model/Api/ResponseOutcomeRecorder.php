@@ -20,7 +20,8 @@ class ResponseOutcomeRecorder
         private readonly CircuitBreaker $circuitBreaker,
         private readonly ApiConfigService $apiConfiguration,
         private readonly RateLimiter $rateLimiter
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $response
@@ -35,8 +36,7 @@ class ResponseOutcomeRecorder
 
     private function recordCircuitOutcome(string $apiCode, string $websiteCode, int $status): void
     {
-        if (
-            $this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode)
+        if ($this->apiConfiguration->getCircuitBreakerEnabled($apiCode, $websiteCode)
             && $status >=  $this->apiConfiguration->getCircuitBreakerFailureStatusFrom($apiCode, $websiteCode)
             && $status <= self::MAX_HTTP_STATUS
         ) {
@@ -53,8 +53,7 @@ class ResponseOutcomeRecorder
      */
     private function applyRetryAfter(string $apiCode, string $websiteCode, int $status, array $response): void
     {
-        if (
-            $status !== self::HTTP_TOO_MANY_REQUESTS
+        if ($status !== self::HTTP_TOO_MANY_REQUESTS
             || !$this->apiConfiguration->getRateLimitHonorRetryAfter($apiCode, $websiteCode)
         ) {
             return;

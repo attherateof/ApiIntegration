@@ -37,7 +37,8 @@ class DispatchPendingRetries
         private readonly DateTime $dateTime,
         private readonly Publisher $publisher,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     /**
      * Fetch and dispatch pending retry requests.

@@ -14,7 +14,6 @@ declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Model\ApiIntegrationConfig\Converter\Xml;
 
-
 use DOMElement;
 
 /**

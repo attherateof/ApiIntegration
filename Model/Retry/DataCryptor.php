@@ -12,7 +12,8 @@ class DataCryptor
     public function __construct(
         private readonly EncryptorInterface $encryptor,
         private readonly SerializerInterface $serializer
-    ) {}
+    ) {
+    }
 
     /**
      * Serialize and encrypt an array.

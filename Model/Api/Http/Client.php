@@ -35,7 +35,8 @@ class Client
         private readonly SerializerInterface $serializer,
         private readonly Log $logger,
         private readonly CallIdGenerator $apiCallIdGenerator
-    ) {}
+    ) {
+    }
 
     /**
      * Send the request and return the response data with its API call ID.

@@ -141,6 +141,7 @@
             <argument name="commands" xsi:type="array">
                 <item name="api_integration_config" xsi:type="object">MageStack\ApiIntegration\Console\Command\ShowConfig</item>
                 <item name="api_integration_retry_trigger" xsi:type="object">MageStack\ApiIntegration\Console\Command\TriggerRetry</item>
+                <item name="magestack_api_execute" xsi:type="object">MageStack\ApiIntegration\Console\Command\Execute</item>
             </argument>
         </arguments>
     </type>

@@ -19,7 +19,8 @@ class HttpRequestSender
         private readonly HttpClient $httpClient,
         private readonly AuthApplier $authApplier,
         private readonly UriParameterResolver $uriParameterResolver
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $request

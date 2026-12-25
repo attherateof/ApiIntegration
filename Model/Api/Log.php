@@ -32,7 +32,8 @@ class Log
         private readonly LoggerInterface $logger,
         private readonly ApiConfigService $apiConfigService,
         private readonly Sanitizer $sanitizer
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $request method, timeout and url

@@ -34,7 +34,8 @@ class RecordManager
         private readonly ApiRetryRepositoryInterface $apiRetryRepository,
         private readonly IdempotencyKeyResolver $idempotencyKeyResolver,
         private readonly DateTime $dateTime
-    ) {}
+    ) {
+    }
 
     /**
      * Save a retry record.

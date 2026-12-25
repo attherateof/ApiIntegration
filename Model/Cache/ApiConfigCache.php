@@ -21,7 +21,8 @@ class ApiConfigCache
         private readonly ConfigurationValueCache $authValueCache,
         private readonly CacheKeyBuilder $cacheKeyBuilder,
         private readonly IdentifierValidator $identifierValidator
-    ) {}
+    ) {
+    }
 
     /**
      * Retrieve a value from cache or resolve and store it.

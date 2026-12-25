@@ -17,7 +17,8 @@ class GeneralConfig
         private readonly PathBuilder $pathBuilder,
         private readonly ApiConfigResolver $configResolver,
         private readonly ApiConfigCache $configCache
-    ) {}
+    ) {
+    }
 
     public function isEnabled(string $apiCode, string $websiteCode): bool
     {

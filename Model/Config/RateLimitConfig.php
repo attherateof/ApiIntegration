@@ -23,7 +23,8 @@ class RateLimitConfig
     public function __construct(
         private readonly ApiConfigResolver $configResolver,
         private readonly ApiConfigCache $configCache
-    ) {}
+    ) {
+    }
 
     public function isEnabled(string $apiCode, string $websiteCode): ?bool
     {

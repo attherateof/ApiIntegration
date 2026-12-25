@@ -28,7 +28,8 @@ class AuthenticationConfig
         private readonly PathBuilder $pathBuilder,
         private readonly ApiConfigResolver $configResolver,
         private readonly ApiConfigCache $configCache
-    ) {}
+    ) {
+    }
 
     public function getType(string $apiCode, string $websiteCode): ?string
     {

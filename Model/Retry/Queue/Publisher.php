@@ -15,7 +15,8 @@ class Publisher
     public function __construct(
         private readonly PublisherInterface $publisher,
         private readonly RecordManager $recordManager
-    ) {}
+    ) {
+    }
 
     /**
      * Publish a typed retry record to the queue;
@@ -31,7 +32,7 @@ class Publisher
         }
 
         if (!$this->recordManager->dispatchById($retry->getEntityId())) {
-            // log 
+            // log
             return;
         }
 

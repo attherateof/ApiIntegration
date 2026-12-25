@@ -31,7 +31,8 @@ class Consumer
         private readonly RecordManager $retryRecordManager,
         private readonly IdempotencyKeyResolver $idempotencyResolver,
         private readonly LoggerInterface $logger
-    ) {}
+    ) {
+    }
 
     /**
      * Process a retry message.

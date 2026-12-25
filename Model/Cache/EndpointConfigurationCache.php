@@ -37,7 +37,8 @@ class EndpointConfigurationCache
         private readonly EndpointConfigurationResolver $endpointConfigurationResolver,
         private readonly EndpointConfigurationInputValidator $inputValidator,
         private readonly EndpointCacheKeyBuilder $keyBuilder
-    ) {}
+    ) {
+    }
 
     /**
      * Retrieve an endpoint configuration value, resolving and caching the full

@@ -27,7 +27,9 @@ class EndpointDefinitionResolver
 {
     private const DEFAULT_ENDPOINT_ENABLED = true;
 
-    public function __construct(private readonly ValueResolver $valueResolver) {}
+    public function __construct(private readonly ValueResolver $valueResolver)
+    {
+    }
 
     /**
      * @return array{enabled: mixed, method: string, path: string}

@@ -10,7 +10,8 @@ class ApiConfigResolver
 {
     public function __construct(
         private readonly ConfigProvider $configProvider
-    ) {}
+    ) {
+    }
 
     /**
      * Resolve merged website configuration.
@@ -101,8 +102,7 @@ class ApiConfigResolver
         $sources[] = $defaultWebsite[$section] ?? [];
 
         foreach ($sources as $configuration) {
-            if (
-                is_array($configuration)
+            if (is_array($configuration)
                 && array_key_exists($key, $configuration)
                 && $configuration[$key] !== null
             ) {
