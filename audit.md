@@ -10,31 +10,6 @@ The module has a clear request-object entry point and useful Magento extension s
 
 ## Findings
 
-### P1 - HTTP logs can expose secrets and personal data
-
-[`Model/Api/Http/Client.php`](./Model/Api/Http/Client.php#L61) logs the request URL, query, headers, and body; it also logs full response headers and body/data ([lines 108-132](./Model/Api/Http/Client.php#L108)). [`Model/Api/Log.php`](./Model/Api/Log.php#L111) redacts selected JSON keys and a small set of raw `key=value` patterns, but does not reliably sanitize arbitrary text, unrecognized secret field names, URL userinfo, or secrets embedded in exception messages. Payload size is also unbounded.
-
-**Recommendation:** Default to identifiers, status, duration, and allowlisted metadata. Make payload logging opt-in, size-limited, and structurally redacted before serialization; omit exception messages when they may contain request URLs or credentials.
-
-
-### P2 - An empty retry status list overrides the configured defaults
-
-[`Converter::parseRetry()`](./Model/ApiIntegrationConfig/Converter.php#L208) always emits `http_codes`, including an empty array when no `<http_code>` elements are present. [`EndpointConfigurationResolver`](./Model/ApiIntegrationConfig/EndpointConfigurationResolver.php#L241) treats that non-null array as an explicit value, so the default statuses (`429`, `500`, `502`, `503`, `504`) are not applied. With `<retry enabled="true"/>`, HTTP failures are consequently not retry-eligible.
-
-**Recommendation:** Omit `http_codes` when none are configured, or have the resolver treat an empty list as the default list. Add a conversion/resolution test for an enabled retry block with no status children.
-
-### P2 - Configuration diagnostic can fail on registered components
-
-[`ApiConfigService::getEndpointRequestBuilder()`](./Model/ApiConfigService.php#L366) returns a component object, which [`ShowConfig`](./Console/Command/ShowConfig.php#L215) passes to `formatValue()`. That method casts non-array values to string ([line 289](./Console/Command/ShowConfig.php#L289)); the component interfaces do not require `__toString()`, so configured implementations can cause an object-to-string error and make the diagnostic command fail. The command also prints the endpoint URL without masking URL userinfo or sensitive query parameters ([line 133](./Console/Command/ShowConfig.php#L133)).
-
-**Recommendation:** Print configured component codes rather than resolved objects, and redact or reject credential-bearing URLs in diagnostic output.
-
-### P2 - In-memory website configuration cache keys are ambiguous
-
-[`ApiConfigReader::getWebsiteConfig()`](./Model/ApiIntegrationConfig/ApiConfigReader.php#L450) keys its local cache with `$apiCode . '_' . $websiteCode`. Since underscores are allowed in API identifiers and website codes, pairs such as `('api', 'foo_bar')` and `('api_foo', 'bar')` collide. If both pairs are read in one service lifetime, one can receive the other's merged configuration.
-
-**Recommendation:** Encode the tuple unambiguously (for example, serialize a two-element array or hash a serialized tuple) and test colliding identifier pairs.
-
 ### P2 - Response caching does not partition on generated authentication
 
 [`ApiService`](./Model/ApiService.php#L50) resolves and reads the response cache before dispatch. Authentication is added later by [`HttpRequestSender`](./Model/Api/HttpRequestSender.php#L36), while the cache key in [`ApiResponseCache`](./Model/Cache/ApiResponseCache.php#L34) uses the prepared request values and method but not the generated authentication result. For an authentication controller that produces caller- or tenant-specific credentials not otherwise represented in the request, cached responses can be reused across identities.

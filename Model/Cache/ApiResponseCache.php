@@ -34,8 +34,7 @@ class ApiResponseCache
         private readonly ApiConfigService $endpointConfiguration,
         private readonly ApiIntegrationResponse $cache,
         private readonly SerializerInterface $serializer
-    ) {
-    }
+    ) {}
 
     /**
      * Returns a cache key, or null when the call must not be cached.
@@ -64,10 +63,10 @@ class ApiResponseCache
             $apiRequest->getApiCode(),
             $apiRequest->getWebsiteCode(),
             $apiRequest->getEndpointCode(),
-            $apiRequest->getHeaders(),
-            $apiRequest->getBody(),
-            $apiRequest->getQuery(),
-            $apiRequest->getUriParams(),
+            $apiRequest->getContextHeaders(),
+            $apiRequest->getContextBody(),
+            $apiRequest->getContextQuery(),
+            $apiRequest->getContextUriParams(),
             $method
         ]));
     }
