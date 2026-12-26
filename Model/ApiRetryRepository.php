@@ -16,22 +16,19 @@ namespace MageStack\ApiIntegration\Model;
 
 use MageStack\ApiIntegration\Api\ApiRetryRepositoryInterface;
 use MageStack\ApiIntegration\Api\Data\ApiRetryInterface;
-use MageStack\ApiIntegration\Api\Data\ApiRetrySearchResultsInterface;
-use MageStack\ApiIntegration\Api\Data\ApiRetrySearchResultsInterfaceFactory;
 use MageStack\ApiIntegration\Model\ResourceModel\ApiRetry as ApiRetryResource;
 use MageStack\ApiIntegration\Model\ResourceModel\ApiRetry\CollectionFactory;
 use Magento\Framework\Api\SearchCriteria\CollectionProcessorInterface;
 use Magento\Framework\Api\SearchCriteriaInterface;
+use Magento\Framework\Api\SearchResultsInterface;
+use Magento\Framework\Api\SearchResultsInterfaceFactory;
 use Magento\Framework\Exception\CouldNotDeleteException;
 use Magento\Framework\Exception\CouldNotSaveException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Psr\Log\LoggerInterface;
 
 /**
- * Repository for stored API retry requests;
- * Class ApiRetryRepository
- *
- * @namespace MageStack\ApiIntegration\Model
+ * Repository for stored API retry requests.
  */
 class ApiRetryRepository implements ApiRetryRepositoryInterface
 {
@@ -39,7 +36,7 @@ class ApiRetryRepository implements ApiRetryRepositoryInterface
      * @param ApiRetryResource $resource
      * @param ApiRetryFactory $apiRetryFactory
      * @param CollectionFactory $collectionFactory
-     * @param ApiRetrySearchResultsInterfaceFactory $searchResultsFactory
+     * @param SearchResultsInterfaceFactory $searchResultsFactory
      * @param CollectionProcessorInterface $collectionProcessor
      * @param LoggerInterface $logger
      */
@@ -47,11 +44,10 @@ class ApiRetryRepository implements ApiRetryRepositoryInterface
         private readonly ApiRetryResource $resource,
         private readonly ApiRetryFactory $apiRetryFactory,
         private readonly CollectionFactory $collectionFactory,
-        private readonly ApiRetrySearchResultsInterfaceFactory $searchResultsFactory,
+        private readonly SearchResultsInterfaceFactory $searchResultsFactory,
         private readonly CollectionProcessorInterface $collectionProcessor,
         private readonly LoggerInterface $logger
-    ) {
-    }
+    ) {}
 
     /**
      * @inheritDoc
@@ -59,9 +55,8 @@ class ApiRetryRepository implements ApiRetryRepositoryInterface
     public function save(ApiRetryInterface $apiRetry): ApiRetryInterface
     {
         try {
-            /** @var ApiRetry $apiRetry */
             $this->resource->save($apiRetry);
-        } catch (\Exception $e) {
+        } catch (\Exception $exception) {
             $this->logger->error(
                 '[MageStack][ApiRetry][Repository] Failed to save API retry request.',
                 [
@@ -69,14 +64,14 @@ class ApiRetryRepository implements ApiRetryRepositoryInterface
                     'api_code' => $apiRetry->getApiCode(),
                     'website_code' => $apiRetry->getWebsiteCode(),
                     'endpoint_code' => $apiRetry->getEndpointCode(),
-                    'error_message' => $e->getMessage(),
-                    'stack_trace' => $e->getTraceAsString(),
+                    'error_message' => $exception->getMessage(),
+                    'stack_trace' => $exception->getTraceAsString(),
                 ]
             );
 
             throw new CouldNotSaveException(
-                __('Could not save the API retry request: %1', $e->getMessage()),
-                $e
+                __('Could not save the API retry request: %1', $exception->getMessage()),
+                $exception
             );
         }
 
@@ -103,9 +98,10 @@ class ApiRetryRepository implements ApiRetryRepositoryInterface
     /**
      * @inheritDoc
      */
-    public function getList(SearchCriteriaInterface $searchCriteria): ApiRetrySearchResultsInterface
+    public function getList(SearchCriteriaInterface $searchCriteria): SearchResultsInterface
     {
         $collection = $this->collectionFactory->create();
+
         $this->collectionProcessor->process($searchCriteria, $collection);
 
         $searchResults = $this->searchResultsFactory->create();
@@ -122,21 +118,20 @@ class ApiRetryRepository implements ApiRetryRepositoryInterface
     public function delete(ApiRetryInterface $apiRetry): bool
     {
         try {
-            /** @var ApiRetry $apiRetry */
             $this->resource->delete($apiRetry);
-        } catch (\Exception $e) {
+        } catch (\Exception $exception) {
             $this->logger->error(
                 '[MageStack][ApiRetry][Repository] Failed to delete API retry request.',
                 [
                     'entity_id' => $apiRetry->getEntityId(),
-                    'error_message' => $e->getMessage(),
-                    'stack_trace' => $e->getTraceAsString(),
+                    'error_message' => $exception->getMessage(),
+                    'stack_trace' => $exception->getTraceAsString(),
                 ]
             );
 
             throw new CouldNotDeleteException(
-                __('Could not delete the API retry request: %1', $e->getMessage()),
-                $e
+                __('Could not delete the API retry request: %1', $exception->getMessage()),
+                $exception
             );
         }
 
@@ -151,31 +146,33 @@ class ApiRetryRepository implements ApiRetryRepositoryInterface
         return $this->delete($this->getById($entityId));
     }
 
+    /**
+     * @inheritDoc
+     */
     public function claimForQueue(int $retryId, string $currentTime): bool
     {
-        return $this->resource->claimForQueue(
-            $retryId,
-            $currentTime
-        );
+        return $this->resource->claimForQueue($retryId, $currentTime);
     }
 
-
+    /**
+     * @inheritDoc
+     */
     public function markConsumed(int $retryId, int $expectedAttempt): bool
     {
-        return $this->resource->markConsumed(
-            $retryId,
-            $expectedAttempt
-        );
+        return $this->resource->markConsumed($retryId, $expectedAttempt);
     }
 
+    /**
+     * @inheritDoc
+     */
     public function markMaxAttemptExceeded(int $retryId, int $expectedAttempt): bool
     {
-        return $this->resource->markMaxAttemptExceeded(
-            $retryId,
-            $expectedAttempt
-        );
+        return $this->resource->markMaxAttemptExceeded($retryId, $expectedAttempt);
     }
 
+    /**
+     * @inheritDoc
+     */
     public function atomicUpdate(
         ApiRetryInterface $apiRetry,
         int $retryId,

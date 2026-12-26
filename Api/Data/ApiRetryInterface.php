@@ -1,24 +1,13 @@
 <?php
 
-/**
- * Copyright (c) MageStack
- *
- * @category  MageStack
- * @package   MageStack_ApiIntegration
- * @author    Amit Biswas <amit.biswas.webdeveloper@gmail.com>
- * @license   MIT
- * @link      <your-repo-url>
- */
-
 declare(strict_types=1);
 
 namespace MageStack\ApiIntegration\Api\Data;
 
+use Magento\Framework\Reflection\TypeProcessor;
+
 /**
- * Data contract for a stored API request awaiting retry;
- * Interface ApiRetryInterface
- *
- * @namespace MageStack\ApiIntegration\Api\Data
+ * Data contract for a stored API request awaiting retry.
  */
 interface ApiRetryInterface
 {
@@ -45,7 +34,7 @@ interface ApiRetryInterface
     public function getEntityId(): ?int;
 
     /**
-     * due to abstruct model
+     * Due to abstruct model
      *
      * @param int $entityId
      * @return $this
@@ -91,51 +80,51 @@ interface ApiRetryInterface
     public function getIdempotencyKey(): ?string;
 
     /**
-     * @param string $itempotencyKey
+     * @param string $idempotencyKey
      * @return ApiRetryInterface
      */
-    public function setIdempotencyKey(string $itempotencyKey): ApiRetryInterface;
+    public function setIdempotencyKey(string $idempotencyKey): ApiRetryInterface;
 
     /**
-     * @return array|null
+     * @return TypeProcessor::UNSTRUCTURED_ARRAY|null
      */
     public function getHeaders(): ?array;
 
     /**
-     * @param array|null $headers
+     * @param TypeProcessor::UNSTRUCTURED_ARRAY|null $headers
      * @return ApiRetryInterface
      */
     public function setHeaders(?array $headers): ApiRetryInterface;
 
     /**
-     * @return array|null
+     * @return TypeProcessor::UNSTRUCTURED_ARRAY|null
      */
     public function getBody(): ?array;
 
     /**
-     * @param array|null $body
+     * @param TypeProcessor::UNSTRUCTURED_ARRAY|null $body
      * @return ApiRetryInterface
      */
     public function setBody(?array $body): ApiRetryInterface;
 
     /**
-     * @return array|null
+     * @return TypeProcessor::UNSTRUCTURED_ARRAY|null
      */
     public function getQuery(): ?array;
 
     /**
-     * @param array|null $query
+     * @param TypeProcessor::UNSTRUCTURED_ARRAY|null $query
      * @return ApiRetryInterface
      */
     public function setQuery(?array $query): ApiRetryInterface;
 
     /**
-     * @return array|null
+     * @return TypeProcessor::UNSTRUCTURED_ARRAY|null
      */
     public function getUriParams(): ?array;
 
     /**
-     * @param array|null $uriParams
+     * @param TypeProcessor::UNSTRUCTURED_ARRAY|null $uriParams
      * @return ApiRetryInterface
      */
     public function setUriParams(?array $uriParams): ApiRetryInterface;
@@ -218,7 +207,7 @@ interface ApiRetryInterface
     public function setUpdatedAt(string $updatedAt): ApiRetryInterface;
 
     /**
-     * Object data getter.
+     * Get model data.
      *
      * @param string $key
      * @param string|int|null $index

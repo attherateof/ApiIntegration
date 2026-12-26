@@ -22,7 +22,6 @@ use Magento\Framework\Api\SortOrderBuilder;
 use Magento\Framework\Stdlib\DateTime\DateTime;
 use MageStack\ApiIntegration\Model\Retry\Queue\Publisher;
 use Psr\Log\LoggerInterface;
-use Throwable;
 
 class DispatchPendingRetries
 {
@@ -37,8 +36,7 @@ class DispatchPendingRetries
         private readonly DateTime $dateTime,
         private readonly Publisher $publisher,
         private readonly LoggerInterface $logger
-    ) {
-    }
+    ) {}
 
     /**
      * Fetch and dispatch pending retry requests.
@@ -68,20 +66,25 @@ class DispatchPendingRetries
         string $dueTo,
         int $lastEntityId = 0
     ): void {
-        $items = $this->apiRetryRepository
-            ->getList($this->buildSearchCriteria($dueFrom, $dueTo, $lastEntityId))
-            ->getItems();
+        $criteria = $this->buildSearchCriteria($dueFrom, $dueTo, $lastEntityId);
+        $retries = $this->apiRetryRepository
+            ->getList($criteria);
 
-        if ($items === []) {
+        $count = $retries->getTotalCount();
+
+        if (0 === $count) {
+            $this->logger->info('[MageStack][ApiRetry] No Pending retry requests to be fetched.');
+
             return;
         }
 
         $this->logger->info(
             '[MageStack][ApiRetry] Pending retry requests fetched.',
-            ['count' => count($items)]
+            ['count' => $count]
         );
 
-        foreach ($items as $apiRetry) {
+        /** @var ApiRetryInterface $apiRetry */
+        foreach ($retries->getItems() as $apiRetry) {
             $lastEntityId = (int) $apiRetry->getEntityId();
 
             $this->dispatch($apiRetry);
@@ -92,23 +95,12 @@ class DispatchPendingRetries
 
     private function dispatch(ApiRetryInterface $apiRetry): void
     {
-        try {
-            $this->publisher->publish($apiRetry);
+        $this->publisher->publish($apiRetry);
 
-            $this->logger->info(
-                '[MageStack][ApiRetry] Retry dispatched.',
-                ['retry_id' => $apiRetry->getEntityId()]
-            );
-        } catch (Throwable $exception) {
-            $this->logger->error(
-                '[MageStack][ApiRetry] Failed to dispatch retry request.',
-                [
-                    'retry_id' => $apiRetry->getEntityId(),
-                    'error_message' => $exception->getMessage(),
-                    'stack_trace' => $exception->getTraceAsString()
-                ]
-            );
-        }
+        $this->logger->info(
+            '[MageStack][ApiRetry] Retry dispatched.',
+            ['retry_id' => $apiRetry->getEntityId()]
+        );
     }
 
     private function buildSearchCriteria(

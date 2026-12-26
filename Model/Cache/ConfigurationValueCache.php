@@ -15,8 +15,7 @@ class ConfigurationValueCache
 {
     public function __construct(
         private readonly FrontendInterface $cache
-    ) {
-    }
+    ) {}
 
     /**
      * @return array{hit: bool, value: mixed}
@@ -51,8 +50,17 @@ class ConfigurationValueCache
      *
      * @throws LocalizedException
      */
-    public function save(string $cacheKey, mixed $value, array $tags): void
-    {
+    /**
+     * @param array<int, string> $tags
+     *
+     * @throws LocalizedException
+     */
+    public function save(
+        string $cacheKey,
+        mixed $value,
+        array $tags,
+        ?int $lifeTime = null
+    ): void {
         try {
             $encodedValue = json_encode($value, JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
@@ -62,7 +70,7 @@ class ConfigurationValueCache
             );
         }
 
-        $this->cache->save($encodedValue, $cacheKey, $tags);
+        $this->cache->save($encodedValue, $cacheKey, $tags, $lifeTime);
     }
 
     /**

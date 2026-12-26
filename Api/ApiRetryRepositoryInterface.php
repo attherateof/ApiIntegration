@@ -15,7 +15,7 @@ declare(strict_types=1);
 namespace MageStack\ApiIntegration\Api;
 
 use MageStack\ApiIntegration\Api\Data\ApiRetryInterface;
-use MageStack\ApiIntegration\Api\Data\ApiRetrySearchResultsInterface;
+use Magento\Framework\Api\SearchResultsInterface;
 use Magento\Framework\Api\SearchCriteriaInterface;
 use Magento\Framework\Exception\CouldNotDeleteException;
 use Magento\Framework\Exception\CouldNotSaveException;
@@ -45,9 +45,9 @@ interface ApiRetryRepositoryInterface
 
     /**
      * @param SearchCriteriaInterface $searchCriteria
-     * @return ApiRetrySearchResultsInterface
+     * @return SearchResultsInterface
      */
-    public function getList(SearchCriteriaInterface $searchCriteria): ApiRetrySearchResultsInterface;
+    public function getList(SearchCriteriaInterface $searchCriteria): SearchResultsInterface;
 
     /**
      * @param ApiRetryInterface $apiRetry

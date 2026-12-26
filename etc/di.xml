@@ -17,7 +17,23 @@
         </arguments>
     </virtualType>
 
+    <virtualType name="MageStack\ApiIntegration\Model\ApiRetryCollectionProcessor" type="Magento\Framework\Api\SearchCriteria\CollectionProcessor">
+        <arguments>
+            <argument name="processors" xsi:type="array">
+                <item name="filters" xsi:type="object">Magento\Framework\Api\SearchCriteria\CollectionProcessor\FilterProcessor</item>
+                <item name="sorting" xsi:type="object">Magento\Framework\Api\SearchCriteria\CollectionProcessor\SortingProcessor</item>
+                <item name="pagination" xsi:type="object">Magento\Framework\Api\SearchCriteria\CollectionProcessor\PaginationProcessor</item>
+            </argument>
+        </arguments>
+    </virtualType>
+
     <!-- Assign the module logger to classes that emit logs -->
+    <type name="MageStack\ApiIntegration\Model\ApiRetryRepository">
+        <arguments>
+            <argument name="collectionProcessor" xsi:type="object">MageStack\ApiIntegration\Model\ApiRetryCollectionProcessor</argument>
+            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
+        </arguments>
+    </type>
     <type name="MageStack\ApiIntegration\Cron\Retry">
         <arguments>
             <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
@@ -39,11 +55,6 @@
         </arguments>
     </type>
     <type name="MageStack\ApiIntegration\Model\Api\ScheduleRetry">
-        <arguments>
-            <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
-        </arguments>
-    </type>
-    <type name="MageStack\ApiIntegration\Model\ApiRetryRepository">
         <arguments>
             <argument name="logger" xsi:type="object">MageStack\ApiIntegration\Logger\Logger</argument>
         </arguments>
@@ -98,17 +109,16 @@
             <argument name="cache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\Type\ApiIntegrationResponse</argument>
         </arguments>
     </virtualType>
-    
     <type name="MageStack\ApiIntegration\Model\Cache\ApiConfigCache">
-    <arguments>
-        <argument name="configurationCache" xsi:type="object">
-            MageStack\ApiIntegration\Model\Cache\ConfigValueCache
-        </argument>
-        <argument name="authValueCache" xsi:type="object">
-            MageStack\ApiIntegration\Model\Cache\AuthValueCache
-        </argument>
-    </arguments>
-</type>
+        <arguments>
+            <argument name="configurationCache" xsi:type="object">
+                MageStack\ApiIntegration\Model\Cache\ConfigValueCache
+            </argument>
+            <argument name="authValueCache" xsi:type="object">
+                MageStack\ApiIntegration\Model\Cache\AuthValueCache
+            </argument>
+        </arguments>
+    </type>
     <type name="MageStack\ApiIntegration\Model\Cache\EndpointConfigurationCache">
         <arguments>
             <argument name="configurationValueCache" xsi:type="object">MageStack\ApiIntegration\Model\Cache\ConfigValueCache</argument>
@@ -195,7 +205,6 @@
     <!-- Retry service contracts -->
     <preference for="MageStack\ApiIntegration\Api\Data\ApiRetryInterface" type="MageStack\ApiIntegration\Model\ApiRetry"/>
     <preference for="MageStack\ApiIntegration\Api\ApiRetryRepositoryInterface" type="MageStack\ApiIntegration\Model\ApiRetryRepository"/>
-    <preference for="MageStack\ApiIntegration\Api\Data\ApiRetrySearchResultsInterface" type="Magento\Framework\Api\SearchResults"/>
 
 
     <!-- Service contract implementations -->
